@@ -226,7 +226,7 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
         // only the resumed fragment shows its menu, e.g. the current page in a pager
         requireActivity().addMenuProvider(this, viewLifecycleOwner, Lifecycle.State.RESUMED)
 
-        val activity = requireActivity()
+        val activity = requireActivity() as MainActivity
 
         val abHeight = AndroidUtility.getActionBarContentOffset(activity)
 
