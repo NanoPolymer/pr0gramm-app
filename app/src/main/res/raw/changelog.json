@@ -1,5 +1,79 @@
 [
   {
+    "version": 209,
+    "changes": [
+      {
+        "type": "Fix",
+        "change": "Gesehene Posts werden auch in den Highlights markiert."
+      },
+      {
+        "type": "Fix",
+        "change": "Der Plus-Button im Post sitzt bei hohen Bildern wieder unter dem Bild."
+      }
+    ]
+  },
+  {
+    "version": 208,
+    "changes": [
+      {
+        "type": "Neu",
+        "change": "pr0mium-Statistiken mit deinen besten Posts, Kommentaren und Tags."
+      },
+      {
+        "type": "Neu",
+        "change": "Der Verlauf deines Benis wird für pr0mium-Nutzer vom pr0gramm übernommen."
+      },
+      {
+        "type": "Neu",
+        "change": "Profilbilder in der Übersicht deiner Unterhaltungen."
+      },
+      {
+        "type": "Feature",
+        "change": "Neues Design für Benutzerprofile, mit Profilbild und beschrifteten Aktionen."
+      },
+      {
+        "type": "Feature",
+        "change": "Neues Design für private Nachrichten, mit Sprechblasen, gruppierten Nachrichten und Heute/Gestern als Datum."
+      },
+      {
+        "type": "Feature",
+        "change": "Highlights sind jetzt ein eigener Menüpunkt unter Sammlungen statt ein Tab in den Nachrichten."
+      },
+      {
+        "type": "Feature",
+        "change": "Posts aus den Highlights öffnen sich in einer Ansicht, in der man nur durch die Posts dieses Highlights blättert."
+      },
+      {
+        "type": "Feature",
+        "change": "Der Feed läuft jetzt bis unter die Navigationsleiste, und die Vorschaubilder haben gleichmäßige Abstände ohne Rand."
+      },
+      {
+        "type": "Feature",
+        "change": "Kleine Modernisierungen an der Oberfläche, zum Beispiel bei den Tabs und beim Schreiben von Nachrichten."
+      },
+      {
+        "type": "Feature",
+        "change": "Best of fängt jetzt schon bei 1000+ an statt bei 2000+."
+      },
+      {
+        "type": "Feature",
+        "change": "'Gesehen' wird jetzt schneller und sparsamer mit der Webseite synchronisiert."
+      },
+      {
+        "type": "Feature",
+        "change": "Die Einstellungen sind übersichtlicher nach Themen sortiert."
+      },
+      {
+        "type": "Fix",
+        "change": "Gedrehte Videos im Vollbild sind auf Handys mit Kamera-Aussparung wieder mittig."
+      },
+      {
+        "type": "Fix",
+        "change": "Login-Bildschirm mit Tastatur, Ladeanzeige beim ersten Öffnen, Zurück aus einzeln geöffneten Posts und Tippfehler."
+      }
+    ]
+  },
+  {
     "version": 207,
     "changes": [
       {

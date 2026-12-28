@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runInterruptible
-import java.util.Locale
 
 /**
  * Performs the actual request to get the items for a feed.
@@ -67,7 +66,6 @@ class FeedServiceImpl(
 
         val feedType = feedFilter.feedType
 
-
         val tags = feedFilter.tags?.replaceFirst("^\\s*\\?\\s*".toRegex(), "!")
 
         return when (feedType) {
@@ -89,11 +87,11 @@ class FeedServiceImpl(
             }
 
             FeedType.BESTOF -> {
-                // add add s:2000 tag to the query.
+                // add add s:1000 tag to the query.
                 // and add s:700 to nsfw posts.
 
                 val tagsQuery = Tags.joinOr(
-                    Tags.joinAnd("s:2000", feedFilter.tags),
+                    Tags.joinAnd("s:1000", feedFilter.tags),
                     Tags.joinAnd("s:700 f:nsfw", feedFilter.tags),
                 )
 

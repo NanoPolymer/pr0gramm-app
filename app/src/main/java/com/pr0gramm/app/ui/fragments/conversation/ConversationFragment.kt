@@ -1,5 +1,6 @@
 package com.pr0gramm.app.ui.fragments.conversation
 
+import com.pr0gramm.app.Pr0Domain
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -9,6 +10,9 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.view.MenuProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.paging.LoadState
 import androidx.paging.LoadStateAdapter
 import androidx.paging.PagingData
@@ -28,9 +32,9 @@ import com.pr0gramm.app.ui.SimpleTextWatcher
 import com.pr0gramm.app.ui.base.BaseFragment
 import com.pr0gramm.app.ui.base.bindViews
 import com.pr0gramm.app.ui.base.launchInViewScope
+import com.pr0gramm.app.ui.base.launchUntilDestroy
 import com.pr0gramm.app.ui.base.launchUntilViewDestroy
 import com.pr0gramm.app.ui.base.launchWhenCreated
-import com.pr0gramm.app.ui.base.launchWhenResumed
 import com.pr0gramm.app.ui.fragments.EndOfViewSmoothScroller
 import com.pr0gramm.app.ui.viewModels
 import com.pr0gramm.app.util.ErrorFormatting
@@ -42,11 +46,12 @@ import com.pr0gramm.app.util.inflateDetachedChild
 import com.pr0gramm.app.util.startActivity
 import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 /**
  */
-class ConversationFragment : BaseFragment("ConversationFragment", R.layout.fragment_conversation) {
+class ConversationFragment : BaseFragment("ConversationFragment", R.layout.fragment_conversation), MenuProvider {
     private val notifyService: NotificationService by instance()
 
     private val views by bindViews(FragmentConversationBinding::bind)
@@ -80,12 +85,14 @@ class ConversationFragment : BaseFragment("ConversationFragment", R.layout.fragm
         adapter.addAdapter(pendingMessagesAdapter)
         adapter.addAdapter(footer)
 
-        launchWhenResumed {
-            while (true) {
-                delay(15.seconds)
+        launchUntilDestroy {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    delay(15.seconds)
 
-                if (isAtConversationTail()) {
-                    conversationAdapter.refresh()
+                    if (isAtConversationTail()) {
+                        conversationAdapter.refresh()
+                    }
                 }
             }
         }
@@ -93,6 +100,9 @@ class ConversationFragment : BaseFragment("ConversationFragment", R.layout.fragm
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        // only the resumed fragment shows its menu, e.g. the current page in a pager
+        requireActivity().addMenuProvider(this, viewLifecycleOwner, Lifecycle.State.RESUMED)
 
         launchInViewScope {
             model.paging.collectLatest { pg -> updateConversation(pg) }
@@ -131,7 +141,6 @@ class ConversationFragment : BaseFragment("ConversationFragment", R.layout.fragm
         views.messages.adapter = adapter
 
         setTitle(conversationName)
-        setHasOptionsMenu(true)
 
         views.messageInput.addTextChangedListener(object : SimpleTextWatcher() {
             override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
@@ -162,12 +171,28 @@ class ConversationFragment : BaseFragment("ConversationFragment", R.layout.fragm
     private suspend fun updateConversation(pg: PagingData<Api.ConversationMessage>) {
         val fmt = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
 
+        val calendar = Calendar.getInstance()
+        val today = fmt.format(calendar.time)
+        calendar.add(Calendar.DAY_OF_YEAR, -1)
+        val yesterday = fmt.format(calendar.time)
+
+        val todayText = getString(R.string.conversation_today)
+        val yesterdayText = getString(R.string.conversation_yesterday)
+
         val messages = pg.map { ConversationItem.Message(it) }
 
         val divided = messages.insertSeparators<ConversationItem.Message, ConversationItem> { prev, next ->
             val prevStr = prev?.message?.creationTime?.toString(fmt)
             val nextStr = next?.message?.creationTime?.toString(fmt)
-            if (nextStr != null && prevStr != nextStr) ConversationItem.Divider(nextStr) else null
+            if (nextStr == null || prevStr == nextStr) return@insertSeparators null
+
+            ConversationItem.Divider(
+                when (nextStr) {
+                    today -> todayText
+                    yesterday -> yesterdayText
+                    else -> nextStr
+                },
+            )
         }
 
         conversationAdapter.submitData(divided)
@@ -188,12 +213,11 @@ class ConversationFragment : BaseFragment("ConversationFragment", R.layout.fragm
         return llm?.findLastVisibleItemPosition() == adapter.lastIndex
     }
 
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-        super.onCreateOptionsMenu(menu, inflater)
+    override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.menu_conversation, menu)
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+    override fun onMenuItemSelected(item: MenuItem): Boolean {
         return false != when (item.itemId) {
             R.id.action_refresh -> {
                 launchUntilViewDestroy {
@@ -206,14 +230,14 @@ class ConversationFragment : BaseFragment("ConversationFragment", R.layout.fragm
 
             R.id.action_delete_conversation -> deleteConversation()
 
-            else -> super.onOptionsItemSelected(item)
+            else -> false
         }
     }
 
     private fun openUserProfile() {
         requireContext().startActivity<MainActivity> { intent ->
             intent.action = Intent.ACTION_VIEW
-            intent.data = Uri.parse("https://pr0gramm.com/user/$conversationName")
+            intent.data = Uri.parse("https://$Pr0Domain/user/$conversationName")
         }
     }
 

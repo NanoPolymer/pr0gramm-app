@@ -1,5 +1,6 @@
 package com.pr0gramm.app.ui
 
+import com.pr0gramm.app.Pr0Domain
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -7,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,22 +18,32 @@ import android.view.MenuItem
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.graphics.drawable.DrawerArrowDrawable
 import androidx.appcompat.view.menu.ActionMenuItem
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.core.view.GravityCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.updatePadding
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
+import androidx.lifecycle.withStarted
 import com.google.android.material.snackbar.Snackbar
 import com.pr0gramm.app.*
 import com.pr0gramm.app.Duration.Companion.seconds
 import com.pr0gramm.app.api.pr0gramm.MessageType
 import com.pr0gramm.app.databinding.ActivityMainBinding
+import com.pr0gramm.app.feed.Feed
 import com.pr0gramm.app.feed.FeedFilter
 import com.pr0gramm.app.feed.FeedType
 import com.pr0gramm.app.model.config.Config
@@ -45,8 +57,10 @@ import com.pr0gramm.app.ui.base.*
 import com.pr0gramm.app.ui.dialogs.UpdateDialogFragment
 import com.pr0gramm.app.ui.fragments.CommentRef
 import com.pr0gramm.app.ui.fragments.DrawerFragment
+import com.pr0gramm.app.ui.fragments.DigestsFragment
 import com.pr0gramm.app.ui.fragments.favorites.CollectionsFragment
 import com.pr0gramm.app.ui.fragments.feed.FeedFragment
+import com.pr0gramm.app.ui.fragments.pager.PostPagerFragment
 import com.pr0gramm.app.ui.intro.IntroActivity
 import com.pr0gramm.app.util.*
 import com.pr0gramm.app.util.delay
@@ -63,11 +77,9 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
     FragmentManager.OnBackStackChangedListener,
     ScrollHideToolbarListener.ToolbarActivity,
     MainActionHandler,
-    PermissionHelperActivity,
     RecyclerViewPoolProvider by RecyclerViewPoolMap() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private var permissionHelper = PermissionHelperDelegate(this)
 
     private val views by bindViews(ActivityMainBinding::inflate)
 
@@ -81,6 +93,10 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
 
     private var startedWithIntent = false
 
+    // back stack size while the post opened via EXTRA_SINGLE_POST is shown, 0 if none.
+    // Back from that post also closes the feed that was opened behind it.
+    private var singlePostDepth = 0
+
     override var scrollHideToolbarListener: ScrollHideToolbarListener by Delegates.notNull()
 
 
@@ -93,14 +109,25 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
 
+        // draw below the navigation bar, the views keep their content out of it
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.navigationBarColor = Color.TRANSPARENT
+
         setContentView(views)
+
+        views.toolbarContainer.onSystemBarInsets { v, insets -> v.updatePadding(top = insets.top) }
+        views.mainContent.onSystemBarInsets { v, insets ->
+            v.updatePadding(left = insets.left, right = insets.right)
+        }
+
+        // registered after the FragmentManager's callback, so it runs first.
+        onBackPressedDispatcher.addCallback(this, backPressedCallback)
 
         // use toolbar as action bar
         setSupportActionBar(views.toolbar)
 
         // and hide it away on scrolling
-        val toolbarContainer = findViewById<View?>(R.id.toolbar_container)
-        scrollHideToolbarListener = ScrollHideToolbarListener(toolbarContainer ?: views.toolbar)
+        scrollHideToolbarListener = ScrollHideToolbarListener(views.toolbarContainer)
 
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
@@ -116,6 +143,8 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
         supportFragmentManager.addOnBackStackChangedListener(this)
 
         handleMarkAsRead(intent)
+
+        singlePostDepth = savedInstanceState?.getInt(EXTRA_SINGLE_POST) ?: 0
 
         if (savedInstanceState == null) {
             val intent: Intent? = intent
@@ -135,7 +164,7 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
 
             createDrawerFragment()
 
-            if (startedFromLauncher || intent == null) {
+            if (startedFromLauncher) {
                 // load feed-fragment into view
                 gotoFeedFragment(defaultFeedFilter(), true)
 
@@ -144,13 +173,15 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
                 onNewIntent(intent)
             }
 
-            launchWhenStarted { onColdStart() }
+            launchUntilDestroy {
+                withStarted { onColdStart() }
+            }
         }
 
         // show the intro activity if this is the first time the app started.
         singleShotService.doOnce("onboarding-activity:1") {
             skipInTesting {
-                IntroActivity.launch(this)
+                introLauncher.launch(IntroActivity.intent(this))
                 return
             }
         }
@@ -158,7 +189,7 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
         // set extra slides to show during some migration
         // val extraSlides = mutableListOf<IntroActivity.Slides>()
         // if (extraSlides.isNotEmpty()) {
-        //     IntroActivity.launch(this, extraSlides)
+        //     introLauncher.launch(IntroActivity.intent(this, extraSlides))
         // }
 
         // schedule an update in the background
@@ -228,13 +259,15 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
     private fun buildDrawerArrowDrawable(): DrawerArrowDrawable {
         val drawable = NotificationDrawerArrowDrawable(this)
 
-        launchWhenResumed {
+        launchUntilDestroy {
             val inboxService = applicationContext.injector.instance<InboxService>()
 
-            inboxService.unreadMessagesCount()
-                .map { it.total > 0 }
-                .distinctUntilChanged()
-                .collect { hasNotification -> drawable.hasNotification = hasNotification }
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                inboxService.unreadMessagesCount()
+                    .map { it.total > 0 }
+                    .distinctUntilChanged()
+                    .collect { hasNotification -> drawable.hasNotification = hasNotification }
+            }
         }
 
         return drawable
@@ -268,7 +301,7 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
             configureNewStyle()
 
             setAction("pr0mium") {
-                val uri = Uri.parse("https://pr0gramm.com/pr0mium/iap?iap=true")
+                val uri = Uri.parse("https://$Pr0Domain/pr0mium/iap?iap=true")
                 BrowserHelper.openCustomTab(this@MainActivity, uri)
             }
 
@@ -292,19 +325,26 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
         handleIntent(intent)
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(EXTRA_SINGLE_POST, singlePostDepth)
+    }
 
-        if (requestCode == RequestCodes.INTRO_ACTIVITY) {
-            AndroidUtility.recreateActivity(this)
-        }
+    private val introLauncher = registerForActivityResult(StartActivityForResult()) {
+        AndroidUtility.recreateActivity(this)
+    }
 
-        if (requestCode == RequestCodes.FEEDBACK && resultCode == Activity.RESULT_OK) {
+    private val feedbackLauncher = registerForActivityResult(StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
             Snackbar.make(views.drawerLayout, R.string.feedback_sent, Snackbar.LENGTH_SHORT)
                 .configureNewStyle()
                 .setAction(R.string.okay, { })
                 .show()
         }
+    }
+
+    override fun onFeedbackClicked() {
+        feedbackLauncher.launch(Intent(this, ContactActivity::class.java))
     }
 
     override fun onDestroy() {
@@ -353,7 +393,7 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
         get() = supportFragmentManager.findFragmentById(R.id.content_container)
 
     private val shouldClearOnIntent: Boolean
-        get() = currentFragment !is CollectionsFragment && supportFragmentManager.backStackEntryCount == 0
+        get() = currentFragment !is CollectionsFragment && currentFragment !is DigestsFragment && supportFragmentManager.backStackEntryCount == 0
 
     private fun updateToolbarBackButton() {
         drawerToggle.isDrawerIndicatorEnabled = shouldClearOnIntent
@@ -380,7 +420,7 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
         if (!drawerToggle.isDrawerIndicatorEnabled) {
             if (item.itemId == android.R.id.home) {
                 if (!dispatchFakeHomeEvent(item))
-                    onBackPressed()
+                    onBackPressedDispatcher.onBackPressed()
 
                 return true
             }
@@ -398,7 +438,11 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
         )
     }
 
-    override fun onBackPressed() {
+    private val backPressedCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = handleBackPressed()
+    }
+
+    private fun handleBackPressed() {
         if (views.drawerLayout.isDrawerOpen(GravityCompat.START)) {
             views.drawerLayout.closeDrawers()
             return
@@ -409,10 +453,28 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
             return
         }
 
+        val backStackSize = supportFragmentManager.backStackEntryCount
+        if (singlePostDepth > 0 && backStackSize == singlePostDepth && currentFragment is PostPagerFragment) {
+            singlePostDepth = 0
+
+            if (backStackSize >= 2) {
+                // pop the post and the feed below it
+                val feedEntry = supportFragmentManager.getBackStackEntryAt(backStackSize - 2)
+                supportFragmentManager.popBackStack(feedEntry.id, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+                return
+            }
+
+            // the feed is the root fragment
+            if (startedWithIntent) {
+                return finish()
+            }
+        }
+
         // at the end, go back to the "top" page before stopping everything.
         if (supportFragmentManager.backStackEntryCount == 0 && !startedWithIntent) {
             val filter = currentFeedFilter
-            if (filter != null && !isDefaultFilter(filter)) {
+            // no filter means a non-feed root like the highlights
+            if (filter == null || !isDefaultFilter(filter)) {
                 gotoFeedFragment(defaultFeedFilter(), true)
                 return
             }
@@ -427,12 +489,16 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
             }
         }
 
+        // let the FragmentManager or the system handle it.
+        backPressedCallback.isEnabled = false
         try {
-            super.onBackPressed()
+            onBackPressedDispatcher.onBackPressed()
         } catch (err: IllegalStateException) {
             // workaround for:
             // this is sometimes called after onSaveInstanceState
             logger.warn("Error in onBackPressed:", err)
+        } finally {
+            backPressedCallback.isEnabled = true
         }
     }
 
@@ -456,7 +522,7 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
         }
     }
 
-    private suspend fun onColdStart() {
+    private fun onColdStart() {
         var updateCheck = true
         var updateCheckDelay = false
 
@@ -503,21 +569,24 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
     override fun onLogoutClicked() {
         views.drawerLayout.closeDrawers()
 
-        launchWhenStarted(busyIndicator = true) {
+        launchUntilDestroy(busyIndicator = true) {
             userService.logout()
 
-            // show a short information.
-            Snackbar.make(
-                views.contentContainer,
-                R.string.logout_successful_hint,
-                Snackbar.LENGTH_SHORT
-            )
-                .configureNewStyle()
-                .setAction(R.string.okay) { }
-                .show()
+            // gotoFeedFragment is a fragment transaction
+            withStarted {
+                // show a short information.
+                Snackbar.make(
+                    views.contentContainer,
+                    R.string.logout_successful_hint,
+                    Snackbar.LENGTH_SHORT
+                )
+                    .configureNewStyle()
+                    .setAction(R.string.okay) { }
+                    .show()
 
-            // reset everything!
-            gotoFeedFragment(defaultFeedFilter(), true)
+                // reset everything!
+                gotoFeedFragment(defaultFeedFilter(), true)
+            }
         }
     }
 
@@ -548,6 +617,11 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
     override fun onNavigateToCollections(username: String) {
         // move to new fragment
         moveToFragment(CollectionsFragment.newInstance(username), clear = true)
+        views.drawerLayout.closeDrawers()
+    }
+
+    override fun onNavigateToHighlights() {
+        moveToFragment(DigestsFragment(), clear = true)
         views.drawerLayout.closeDrawers()
     }
 
@@ -664,7 +738,11 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
 
         ".*/user/[^/]+/validate/([^/]+)".toRegex().find(uriString)?.let { match ->
             val uriToken = match.groupValues[1]
-            launchWhenResumed { doUserValidate(uriToken) }
+            launchUntilDestroy {
+                // wait until visible so the user sees the snackbar
+                withResumed {}
+                doUserValidate(uriToken)
+            }
         }
 
         if (uriString.endsWith("/inbox/messages")) {
@@ -682,14 +760,42 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
             }
         }
 
-        val notificationTime: Instant? = intent.getParcelableExtra("MainActivity.NOTIFICATION_TIME")
+        val feedParcel = IntentCompat.getParcelableExtra(intent, EXTRA_FEED, Feed.FeedParcel::class.java)
+        if (feedParcel != null) {
+            val feed = feedParcel.feed
+            val idx = feed.indexById(intent.getLongExtra(EXTRA_FEED_START, 0)) ?: 0
+
+            // back from the pager closes the activity if there is nothing below it
+            singlePostDepth = if (supportFragmentManager.backStackEntryCount == 0) 1 else 0
+
+            val title = intent.getStringExtra(EXTRA_FEED_TITLE)
+            val fragment = PostPagerFragment.newInstance(feed, idx, null, title, null)
+
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.content_container, fragment)
+                .addToBackStack(null)
+                .commit()
+
+            return
+        }
+
+        val notificationTime: Instant? = IntentCompat.getParcelableExtra(intent, "MainActivity.NOTIFICATION_TIME", Instant::class.java)
 
         val result = FilterParser.parse(uri, notificationTime)
         if (result != null) {
             val filter = result.filter
             val start = result.start
 
-            gotoFeedFragment(filter, shouldClearOnIntent, start)
+            val clear = shouldClearOnIntent
+
+            // shortcut: if the post is not auto-opened, the next post opened from that feed counts as the single post.
+            singlePostDepth = when {
+                !intent.getBooleanExtra(EXTRA_SINGLE_POST, false) -> 0
+                clear -> 1
+                else -> supportFragmentManager.backStackEntryCount + 2
+            }
+
+            gotoFeedFragment(filter, clear, start)
 
         } else {
             gotoFeedFragment(defaultFeedFilter(), true)
@@ -707,19 +813,6 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
         }
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int, permissions: Array<String>,
-        grantResults: IntArray
-    ) {
-
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        permissionHelper.onRequestPermissionsResult(requestCode, permissions, grantResults)
-    }
-
-    override fun requirePermission(permission: String, callback: () -> Unit) {
-        return permissionHelper.requirePermission(permission, callback)
-    }
-
     override fun showUploadBottomSheet(dialog: DialogFragment) {
         dialog.show(supportFragmentManager, null)
     }
@@ -730,6 +823,13 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
 
         const val EXTRA_MARK_AS_READ_MESSAGE_ID = "MainActivity.EXTRA_MARK_AS_READ_MESSAGE_ID"
         const val EXTRA_MARK_AS_READ_MESSAGE_TYPE = "MainActivity.EXTRA_MARK_AS_READ_MESSAGE_TYPE"
+
+        // open only the post: back from it skips the feed it was opened in
+        const val EXTRA_SINGLE_POST = "MainActivity.EXTRA_SINGLE_POST"
+
+        private const val EXTRA_FEED = "MainActivity.EXTRA_FEED"
+        private const val EXTRA_FEED_START = "MainActivity.EXTRA_FEED_START"
+        private const val EXTRA_FEED_TITLE = "MainActivity.EXTRA_FEED_TITLE"
 
         // we use this to propagate a fake-home event to the fragments.
         const val ID_FAKE_HOME = android.R.id.list
@@ -747,6 +847,18 @@ class MainActivity : BaseAppCompatActivity("MainActivity"),
             }
 
             return Intent(Intent.ACTION_VIEW, uri, context, MainActivity::class.java)
+                .putExtra(EXTRA_SINGLE_POST, true)
+        }
+
+        /**
+         * Opens the post pager with exactly the items of the given feed.
+         */
+        fun openFeedIntent(context: Context, feed: Feed, itemId: Long, title: String?): Intent {
+            return openItemIntent(context, itemId)
+                // parcel all items, not just a window around the start item
+                .putExtra(EXTRA_FEED, Feed.FeedParcel(feed, feed.items))
+                .putExtra(EXTRA_FEED_START, itemId)
+                .putExtra(EXTRA_FEED_TITLE, title)
         }
     }
 }

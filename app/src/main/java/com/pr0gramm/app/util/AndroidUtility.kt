@@ -8,14 +8,15 @@ import android.database.sqlite.SQLiteFullException
 import android.graphics.Point
 import android.graphics.drawable.Drawable
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
+import android.view.WindowManager
 import android.os.Looper
 import android.text.SpannableStringBuilder
 import android.text.style.BulletSpan
 import android.text.style.LeadingMarginSpan
 import android.util.LruCache
 import android.view.View
-import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageView
@@ -28,14 +29,16 @@ import androidx.core.content.getSystemService
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.content.res.use
 import androidx.core.graphics.drawable.DrawableCompat
-import androidx.core.net.ConnectivityManagerCompat
 import androidx.core.text.inSpans
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.postDelayed
 import com.pr0gramm.app.BuildConfig
 import com.pr0gramm.app.Logger
 import com.pr0gramm.app.R
 import com.pr0gramm.app.debugConfig
-import com.pr0gramm.app.ui.PermissionHelperDelegate
 import com.pr0gramm.app.ui.base.AsyncScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -80,24 +83,16 @@ object AndroidUtility {
      * Gets the height of the statusbar.
      */
     fun getStatusBarHeight(context: Context): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val window = activityFromContext(context)?.window
-            val rootWindowInsets = window?.decorView?.rootWindowInsets
-            if (rootWindowInsets != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    // this seems to be always correct on android 11 and better.
-                    return rootWindowInsets
-                        .getInsetsIgnoringVisibility(WindowInsets.Type.statusBars())
-                        .top
-                }
-
-                // this works for android 6 and above
-                return rootWindowInsets.stableInsetTop
-            }
+        val decorView = activityFromContext(context)?.window?.decorView
+        val rootWindowInsets = decorView?.let { ViewCompat.getRootWindowInsets(it) }
+        if (rootWindowInsets != null) {
+            // uses the stable insets below android 11
+            return rootWindowInsets
+                .getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())
+                .top
         }
 
-        // use the old code as fallback in case we have a really old android
-        // or if we don't have a window or decorView
+        // fallback in case we don't have a window or decorView
 
         var result = 0
 
@@ -118,10 +113,6 @@ object AndroidUtility {
         }
 
         if (!force) {
-            if (causalChain.containsType<PermissionHelperDelegate.PermissionNotGranted>()) {
-                return
-            }
-
             if (causalChain.containsType<IOException>() || causalChain.containsType<HttpException>()) {
                 logger.warn(error) { "Ignoring network exception" }
                 return
@@ -169,7 +160,13 @@ object AndroidUtility {
         }
 
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        return ConnectivityManagerCompat.isActiveNetworkMetered(cm)
+        return cm.isActiveNetworkMetered
+    }
+
+    fun isOffline(context: Context): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val capabilities = cm.getNetworkCapabilities(cm.activeNetwork)
+        return capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
     }
 
     /**
@@ -208,7 +205,7 @@ object AndroidUtility {
                 view.requestFocus()
 
                 val imm = view.context.getSystemService<InputMethodManager>()
-                imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+                imm?.showSoftInput(view, 0)
 
             } catch (err: Exception) {
                 logger.warn(err) { "Failed to show soft keyboard" }
@@ -220,7 +217,7 @@ object AndroidUtility {
         if (view != null) {
             try {
                 val imm = view.context.getSystemService<InputMethodManager>()
-                imm?.hideSoftInputFromWindow(view.windowToken, InputMethodManager.HIDE_NOT_ALWAYS)
+                imm?.hideSoftInputFromWindow(view.windowToken, 0)
 
             } catch (err: Exception) {
                 logger.warn(err) { "Failed to hide soft keyboard" }
@@ -237,30 +234,38 @@ object AndroidUtility {
     }
 
     fun applyWindowFullscreen(activity: Activity, fullscreen: Boolean) {
-        var flags = 0
+        val window = activity.window
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
 
-        if (fullscreen) {
-            flags = flags or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-
-            flags = flags or (View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_FULLSCREEN)
-
-            flags = flags or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // without this the window moves below the cutout once the status bar hides,
+            // but ViewerFullscreenParameters centers the viewer on the full screen.
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (fullscreen) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                }
+            }
         }
 
-        val decorView = activity.window.decorView
-        decorView.systemUiVisibility = flags
+        // the activity always draws below the bars, see MainActivity
+        if (fullscreen) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     fun screenSize(activity: Activity): Point {
-        val screenSize = Point()
-        val display = activity.windowManager.defaultDisplay
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = activity.windowManager.maximumWindowMetrics.bounds
+            return Point(bounds.width(), bounds.height())
+        }
 
-        display.getRealSize(screenSize)
-
-        return screenSize
+        @Suppress("DEPRECATION")
+        return Point().also { activity.windowManager.defaultDisplay.getRealSize(it) }
     }
 
     fun screenIsLandscape(activity: Activity?): Boolean {
@@ -332,21 +337,19 @@ fun Throwable.getMessageWithCauses(): String {
         .replaceFirst(".+\\.".toRegex(), "")
         .replace('$', '.')
 
-    val cause = error.cause
+    val cause = error.cause?.takeIf { it !== error }
 
-    val hasCause = cause != null && error !== cause
     val message = error.message ?: ""
-    val hasMessage = message.isNotBlank() && (
-            !hasCause || (cause != null && cause.javaClass.directName !in message))
+    val hasMessage = message.isNotBlank() && (cause == null || cause.javaClass.directName !in message)
 
     return if (hasMessage) {
-        if (hasCause && cause != null) {
+        if (cause != null) {
             "$type(${error.message}), caused by ${cause.getMessageWithCauses()}"
         } else {
             "$type(${error.message})"
         }
     } else {
-        if (hasCause && cause != null) {
+        if (cause != null) {
             "$type, caused by ${cause.getMessageWithCauses()}"
         } else {
             type

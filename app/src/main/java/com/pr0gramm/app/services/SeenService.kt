@@ -2,22 +2,14 @@ package com.pr0gramm.app.services
 
 import android.content.Context
 import com.pr0gramm.app.Logger
-import com.pr0gramm.app.time
 import com.pr0gramm.app.util.doInBackground
-import com.pr0gramm.app.util.readStream
 import com.pr0gramm.app.util.unsigned
 import kotlinx.coroutines.flow.MutableStateFlow
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
-import java.nio.channels.Channels
 import java.nio.channels.FileChannel
 import java.util.concurrent.atomic.AtomicReference
-import java.util.zip.Deflater
-import java.util.zip.DeflaterOutputStream
-import java.util.zip.InflaterInputStream
 import kotlin.experimental.or
 
 
@@ -96,83 +88,27 @@ class SeenService(context: Context) {
         currentGeneration.value++
     }
 
-    // Merges the other value into this one. Returns true, if the
-    // other value equals the current state and no merging
-    // was needed at all.
-    fun checkEqualAndMerge(other: ByteArray): Boolean {
-        val buffer = this.buffer.get() ?: return false
+    /**
+     * Merges the raw (uncompressed) seen bits of the server into the local bits.
+     */
+    fun merge(other: ByteArray) {
+        val buffer = this.buffer.get() ?: return
 
-        var totalCount = 0
-        var diffCount = 0
-
-        synchronized(lock) {
-            logger.time("Merging values") {
-                ByteArrayInputStream(other).use { bi ->
-                    InflaterInputStream(bi).use { input ->
-                        val source = buffer.duplicate()
-                        val target = buffer.duplicate()
-
-                        readStream(input) { bytes, read ->
-                            val stepSize = read.coerceAtMost(source.remaining())
-
-                            var updatedInStep = 0
-                            for (idx in 0 until stepSize) {
-                                val otherValue = bytes[idx]
-                                val previousValue = source.get()
-
-                                val mergedValue = otherValue or previousValue
-
-                                if (previousValue != mergedValue) {
-                                    bytes[idx] = mergedValue
-                                    updatedInStep++
-                                }
-
-                                if (previousValue != otherValue) {
-                                    // could also be a local change
-                                    diffCount++
-                                }
-                            }
-
-                            if (updatedInStep > 0) {
-                                target.put(bytes, 0, stepSize)
-                            } else {
-                                target.position(target.position() + stepSize)
-                            }
-
-                            totalCount += stepSize
-                        }
-                    }
-                }
-            }
-
-            if (diffCount > 0) {
-                currentGeneration.value++
-            }
+        val changed = synchronized(lock) { orInto(buffer, other) }
+        if (changed > 0) {
+            currentGeneration.value++
         }
 
-        logger.info { "Changes in $diffCount out of $totalCount bytes in seen cache" }
-        return diffCount == 0 && totalCount == buffer.limit()
+        logger.info { "Merged ${other.size} bytes of seen bits, $changed bytes changed" }
     }
 
-    fun export(): ByteArray {
-        val buffer = this.buffer.get() ?: return byteArrayOf()
-
-        return synchronized(lock) {
-            logger.time("Export values") {
-                ByteArrayOutputStream().use { bo ->
-                    Deflater(Deflater.BEST_COMPRESSION).let { def ->
-                        DeflaterOutputStream(bo, def).use { out ->
-                            // write the buffer to the stream
-                            Channels.newChannel(out).write(buffer.asReadOnlyBuffer())
-                        }
-
-                        def.end()
-                    }
-
-                    bo.toByteArray()
-                }
-            }
-        }
+    /**
+     * Bits that are set locally but not in [server], or null if there are none.
+     */
+    fun bitsMissingIn(server: ByteArray): ByteArray? {
+        val buffer = this.buffer.get() ?: return null
+        // no lock: bits are only ever set, one missed during the scan is uploaded next time.
+        return missingBits(buffer, server)
     }
 
     /**
@@ -182,8 +118,8 @@ class SeenService(context: Context) {
      * @param file The file to map into memory
      */
     private fun mapByteBuffer(file: File): ByteBuffer {
-        // space for up to a few million posts
-        val size = (8_000_000 / 8).toLong()
+        // one bit per post, 64 million posts like the web app. Growing keeps the existing bits.
+        val size = 8_000_000L
 
         logger.info { "Mapping cache: $file" }
         RandomAccessFile(file, "rw").use { raf ->
@@ -191,4 +127,40 @@ class SeenService(context: Context) {
             return raf.channel.map(FileChannel.MapMode.READ_WRITE, 0, size)
         }
     }
+}
+
+/**
+ * Sets all bits of [other] in [target]. Returns the number of bytes that changed.
+ */
+internal fun orInto(target: ByteBuffer, other: ByteArray): Int {
+    var changed = 0
+
+    for (idx in 0 until minOf(other.size, target.limit())) {
+        val value = target.get(idx)
+        val merged = value or other[idx]
+        if (merged != value) {
+            target.put(idx, merged)
+            changed++
+        }
+    }
+
+    return changed
+}
+
+/**
+ * Bits set in [local] but not in [server], cut after the last set byte. Null if there are none.
+ */
+internal fun missingBits(local: ByteBuffer, server: ByteArray): ByteArray? {
+    fun missingAt(idx: Int): Int = local.get(idx).toInt() and server.getOrElse(idx) { 0 }.toInt().inv() and 0xff
+
+    var last = local.limit() - 1
+    while (last >= 0 && missingAt(last) == 0) {
+        last--
+    }
+
+    if (last < 0) {
+        return null
+    }
+
+    return ByteArray(last + 1) { idx -> missingAt(idx).toByte() }
 }

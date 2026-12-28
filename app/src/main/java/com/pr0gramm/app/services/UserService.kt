@@ -4,7 +4,6 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.pr0gramm.app.*
 import com.pr0gramm.app.api.pr0gramm.Api
-import com.pr0gramm.app.api.pr0gramm.GenericSettings
 import com.pr0gramm.app.api.pr0gramm.LoginCookieJar
 import com.pr0gramm.app.feed.ContentType
 import com.pr0gramm.app.model.config.Config
@@ -15,6 +14,7 @@ import com.pr0gramm.app.ui.base.AsyncScope
 import com.pr0gramm.app.ui.base.launchIgnoreErrors
 import com.pr0gramm.app.util.*
 import com.squareup.moshi.adapter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.*
@@ -317,6 +317,9 @@ class UserService(
             if (userId > 0) {
                 // save the current benis value
                 benisService.storeValue(userId, response.score)
+                if (loginState.premium) {
+                    importScoreHistoryWeekly(userId)
+                }
 
                 loginStateLock.withLock {
                     // and update login state
@@ -361,6 +364,25 @@ class UserService(
         return api.sync(lastLogOffset)
     }
 
+    private suspend fun importScoreHistoryWeekly(userId: Int) {
+        // kept on logout on purpose: per user, the import itself is safe to repeat
+        val key = "$KEY_SCORE_HISTORY_IMPORTED_AT:$userId"
+        val lastImport = Instant(preferences.getLong(key, 0L))
+        if (lastImport > Instant.now() - Duration.days(7)) {
+            return
+        }
+
+        try {
+            val history = api.scoreHistory().history
+            benisService.importHistory(userId, history.map { BenisRecord(it.created.millis, it.score) })
+            preferences.edit { putLong(key, Instant.now().millis) }
+            logger.info { "Imported ${history.size} score history points" }
+        } catch (err: Exception) {
+            if (err is CancellationException) throw err
+            logger.warn(err) { "Could not import score history, retry on next sync" }
+        }
+    }
+
     private fun syncOffsetKey(): String {
         return KEY_LAST_LOF_OFFSET + ":v6:" + config.syncVersion
     }
@@ -396,7 +418,7 @@ class UserService(
             }
         }
 
-        return api.storeSettings(null, fields as GenericSettings)
+        return api.storeSettings(null, fields)
     }
 
     /**
@@ -459,7 +481,7 @@ class UserService(
     val loginStateWithBenisGraph = run {
         val graphs = loginStates.mapLatest { loginState ->
             if (loginState.authorized) {
-                LoginStateWithScoreGraph(loginState, loadScoreHistoryAsGraph(loginState.id))
+                LoginStateWithScoreGraph(loginState, loadScoreHistoryAsGraph(loginState))
             } else {
                 LoginStateWithScoreGraph(loginState, scoreGraph = null)
             }
@@ -468,12 +490,12 @@ class UserService(
         ticker(Duration.minutes(10)).flatMapLatest { graphs }
     }
 
-    private suspend fun loadScoreHistoryAsGraph(userId: Int): Graph = logger.time("Loading benis graph") {
+    private suspend fun loadScoreHistoryAsGraph(loginState: LoginState): Graph = logger.time("Loading benis graph") {
         val now = Instant.now()
         val start = now - Duration.days(7)
 
         // get the values and transform them
-        val points = benisService.findValuesLaterThan(userId, start).map { record ->
+        val points = benisService.findValuesLaterThan(loginState.id, start, loginState.premium).map { record ->
             val x = record.time.toDouble()
             val y = record.benis.toDouble()
             Graph.Point(x, y)
@@ -486,7 +508,7 @@ class UserService(
      * Loads all benis records for the current user.
      */
     suspend fun loadBenisRecords(after: Instant = Instant(0)): BenisGraphRecords {
-        return BenisGraphRecords(benisService.findValuesLaterThan(loginState.id, after))
+        return BenisGraphRecords(benisService.findValuesLaterThan(loginState.id, after, loginState.premium))
     }
 
     class BenisGraphRecords(val records: List<BenisRecord>)
@@ -535,6 +557,7 @@ class UserService(
 private const val KEY_LAST_LOF_OFFSET = "UserService.lastLogLength"
 private const val KEY_LAST_USER_INFO = "UserService.lastUserInfo"
 private const val KEY_LAST_LOGIN_STATE = "UserService.lastLoginState"
+private const val KEY_SCORE_HISTORY_IMPORTED_AT = "UserService.scoreHistoryImportedAt"
 
 private fun createLoginStateFromInfo(user: Api.Info.User, cookie: LoginCookie?, token: String?): LoginState {
     return LoginState(

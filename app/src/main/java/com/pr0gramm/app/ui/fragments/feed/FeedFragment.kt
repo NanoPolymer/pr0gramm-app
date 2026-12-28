@@ -1,5 +1,7 @@
 package com.pr0gramm.app.ui.fragments.feed
 
+import com.pr0gramm.app.Pr0Domain
+import androidx.core.os.BundleCompat
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -10,8 +12,12 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
+import androidx.core.view.MenuProvider
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.whenResumed
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -49,6 +55,7 @@ import com.pr0gramm.app.time
 import com.pr0gramm.app.ui.ContentTypeDrawable
 import com.pr0gramm.app.ui.ConversationActivity
 import com.pr0gramm.app.ui.DetectTapTouchListener
+import com.pr0gramm.app.ui.GridSpacingItemDecoration
 import com.pr0gramm.app.ui.FancyExifThumbnailGenerator
 import com.pr0gramm.app.ui.FeedFilterFormatter
 import com.pr0gramm.app.ui.FilterFragment
@@ -92,6 +99,7 @@ import com.pr0gramm.app.util.di.instance
 import com.pr0gramm.app.util.dp
 import com.pr0gramm.app.util.equalsIgnoreCase
 import com.pr0gramm.app.util.fragmentArgumentWithDefault
+import com.pr0gramm.app.util.onSystemBarInsets
 import com.pr0gramm.app.util.hideSoftKeyboard
 import com.pr0gramm.app.util.maybeShow
 import com.pr0gramm.app.util.trace
@@ -104,16 +112,17 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.util.EnumSet
+import java.util.UUID
 import kotlin.math.min
 
 
 /**
  */
 class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), FilterFragment, TitleFragment,
-        BackAwareFragment {
+        BackAwareFragment, MenuProvider {
 
     private val feedStateModel by viewModels { handle ->
-        val start = arguments?.getParcelable<CommentRef?>(ARG_FEED_START)
+        val start = arguments?.let { BundleCompat.getParcelable(it, ARG_FEED_START, CommentRef::class.java) }
         if (start != null) {
             logger.debug { "Requested to open item $start on load" }
             autoScrollRef = ScrollRef(start, autoOpen = true)
@@ -160,6 +169,12 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
     private var bookmarkable: Boolean = false
     private var autoScrollRef: ScrollRef? = null
 
+    // identifies this fragment for PostPagerFragment, see ScrollTargets
+    private lateinit var scrollTargetKey: String
+
+    private val scrollTargets: ScrollTargets
+        get() = ViewModelProvider(requireActivity())[ScrollTargets::class.java]
+
     private var lastCheckForNewItemsTime = Instant(0)
 
 
@@ -174,8 +189,6 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
      * Initialize a new feed fragment.
      */
     init {
-        setHasOptionsMenu(true)
-
         debugOnly {
             MainScope.launch {
                 lifecycle.asEventFlow().collect { event ->
@@ -187,12 +200,33 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        scrollTargetKey = savedInstanceState?.getString("scrollTargetKey") ?: UUID.randomUUID().toString()
+    }
+
+    override fun onStart() {
+        super.onStart()
+
+        scrollTargets.pending.remove(scrollTargetKey)?.let { (feed, item) ->
+            updateFeedItemTarget(feed, item)
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+
+        if (activity?.isChangingConfigurations != true) {
+            scrollTargets.pending.remove(scrollTargetKey)
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val activity = requireActivity() as MainActivity
+        // only the resumed fragment shows its menu, e.g. the current page in a pager
+        requireActivity().addMenuProvider(this, viewLifecycleOwner, Lifecycle.State.RESUMED)
+
+        val activity = requireActivity()
 
         val abHeight = AndroidUtility.getActionBarContentOffset(activity)
 
@@ -223,7 +257,16 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
             spanSizeLookup = feedAdapter.SpanSizeLookup(spanCount)
         }
 
+        views.recyclerView.addItemDecoration(GridSpacingItemDecoration(spacingDp = 4) { position ->
+            val entry = feedAdapter.getItem(position)
+            entry is FeedAdapter.Entry.Item || entry is FeedAdapter.Entry.PlaceholderItem
+        })
+
         activity.configureRecyclerView("Feed", views.recyclerView)
+
+        views.recyclerView.clipToPadding = false
+        views.recyclerView.onSystemBarInsets { v, insets -> v.updatePadding(bottom = insets.bottom) }
+        views.searchContainer.onSystemBarInsets { v, insets -> v.updatePadding(bottom = insets.bottom) }
 
         views.recyclerView.addOnScrollListener(onScrollListener)
 
@@ -287,7 +330,7 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
         }
 
         launchInViewScope {
-            whenResumed {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 userStateModel.userState.collectLatest { userState ->
                     requireActivity().invalidateOptionsMenu()
 
@@ -359,7 +402,13 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
                     }
 
                 } else {
-                    entries += FeedAdapter.Entry.User(userState.userInfo, isSelfInfo, userActionListener)
+                    val selectedTab = when {
+                        userState.userInfoCommentsOpen -> UserInfoView.Tab.Comments
+                        filter.collection != null -> UserInfoView.Tab.Collected
+                        else -> UserInfoView.Tab.Uploads
+                    }
+
+                    entries += FeedAdapter.Entry.User(userState.userInfo, isSelfInfo, selectedTab, userActionListener)
 
                     if (userState.userInfoCommentsOpen) {
                         val user = userService.name
@@ -479,6 +528,8 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
 
+        outState.putString("scrollTargetKey", scrollTargetKey)
+
         if (view != null) {
             outState.putBoolean("searchContainerVisible", searchContainerIsVisible())
         }
@@ -498,7 +549,7 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
 
     private val userActionListener = object : UserInfoView.UserActionListener {
         override fun onWriteMessageClicked(name: String) {
-            doIfAuthorizedHelper.run {
+            doIfAuthorizedHelper.runAuthWithRetry {
                 ConversationActivity.start(requireContext(), name)
             }
         }
@@ -646,7 +697,7 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
         }
     }
 
-    fun updateFeedItemTarget(feed: Feed, item: FeedItem) {
+    private fun updateFeedItemTarget(feed: Feed, item: FeedItem) {
         logger.info { "Want to resume from $item" }
         autoScrollRef = ScrollRef(CommentRef(item), feed, smoothScroll = true)
     }
@@ -761,12 +812,11 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
         min((screenWidth / 120.0 + 0.5).toInt(), if (portrait) 5 else 7)
     }
 
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-        super.onCreateOptionsMenu(menu, inflater)
+    override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.menu_feed, menu)
     }
 
-    override fun onPrepareOptionsMenu(menu: Menu) {
+    override fun onPrepareMenu(menu: Menu) {
         val activity = activity ?: return
 
         val filter = currentFilter
@@ -841,7 +891,7 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
         menu.findItem(R.id.action_show_seen)?.isChecked = Settings.showSeenItems
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+    override fun onMenuItemSelected(item: MenuItem): Boolean {
         val contentTypes = mapOf(
                 R.id.action_content_type_sfw to "pref_feed_type_sfw",
                 R.id.action_content_type_nsfw to "pref_feed_type_nsfw",
@@ -889,7 +939,7 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
             R.id.action_scroll_seen -> scrollToNextSeenAsync()
             R.id.action_scroll_unseen -> scrollToNextUnseenAsync()
 
-            else -> super.onOptionsItemSelected(item)
+            else -> false
         }
     }
 
@@ -914,7 +964,7 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
     }
 
     private fun openUserInAdmin() {
-        val uri = "https://pr0gramm.com/admin/?view=users&action=show&id=${userStateModel.userInfo?.info?.user?.id}"
+        val uri = "https://$Pr0Domain/admin/?view=users&action=show&id=${userStateModel.userInfo?.info?.user?.id}"
         BrowserHelper.openCustomTab(requireContext(), Uri.parse(uri), handover = true)
     }
 
@@ -947,7 +997,7 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
             content(R.string.user_is_not_verified)
 
             positive(R.string.action_verify) {
-                val uri = Uri.parse("https://pr0gramm.com/verify")
+                val uri = Uri.parse("https://$Pr0Domain/verify")
                 BrowserHelper.openCustomTab(requireContext(), uri, handover = true)
             }
 
@@ -1044,7 +1094,12 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
                 else -> currentTitle?.title
             }
 
-            val fragment = PostPagerFragment.newInstance(feed, idx, commentRef, title)
+            // Only pass the scroll target key if we are using the same fragment manager
+            // to replace the current fragment. This is not the case, if we were started
+            // from the Favorites page.
+            val targetKey = scrollTargetKey.takeIf { parentFragmentManager === activity.supportFragmentManager }
+
+            val fragment = PostPagerFragment.newInstance(feed, idx, commentRef, title, targetKey)
             if (preview != null) {
                 // pass pixels info to target fragment.
                 val image = preview.drawable
@@ -1052,13 +1107,6 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
                 val info = PreviewInfo.of(requireContext(), item, image)
                 info.preloadFancyPreviewImage(generator)
                 fragment.setPreviewInfo(info)
-            }
-
-            // Only set the target fragment if we are using the same fragment manager
-            // to replace the current fragment. This is not the case, if we were started
-            // from the Favorites page.
-            if (parentFragmentManager === activity.supportFragmentManager) {
-                fragment.setTargetFragment(this, 0)
             }
 
             activity.supportFragmentManager.beginTransaction()
@@ -1413,6 +1461,14 @@ class FeedFragment : BaseFragment("FeedFragment", R.layout.fragment_feed), Filte
             putBoolean(ARG_NORMAL_MODE, false)
         }
     }
+}
+
+/**
+ * Scroll targets that PostPagerFragment hands back to the FeedFragment that opened it.
+ * Kept in memory only, as a Feed can be too large for a Bundle.
+ */
+class ScrollTargets : ViewModel() {
+    val pending = mutableMapOf<String, Pair<Feed, FeedItem>>()
 }
 
 private val RecyclerView.gridLayoutManager: GridLayoutManager

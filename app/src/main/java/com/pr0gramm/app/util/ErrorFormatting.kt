@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import com.pr0gramm.app.Logger
 import com.pr0gramm.app.R
 import com.pr0gramm.app.api.pr0gramm.LoginCookieJar
-import com.pr0gramm.app.ui.PermissionHelperDelegate
 import com.squareup.moshi.JsonDataException
 import com.squareup.moshi.JsonEncodingException
 import retrofit2.HttpException
@@ -41,6 +40,12 @@ object ErrorFormatting {
          */
         fun getMessage(context: Context, thr: Throwable): String {
             Logger("ErrorFormatting").warn("Formatting error:", thr)
+
+            // without a network the low level socket error does not tell the user anything
+            if (thr.hasCauseOfType<IOException>() && AndroidUtility.isOffline(context)) {
+                return context.getString(R.string.error_offline)
+            }
+
             return message(thr, context)
         }
 
@@ -249,19 +254,6 @@ object ErrorFormatting {
         formatters.add<StringException> {
             silence()
             format { it.messageProvider(this) }
-        }
-
-        formatters.add<PermissionHelperDelegate.PermissionNotGranted> {
-            format {
-                var permissionName: CharSequence = it.permission
-                try {
-                    val permissionInfo = packageManager.getPermissionInfo(it.permission, 0)
-                    permissionName = permissionInfo.loadLabel(packageManager)
-                } catch (err: Throwable) {
-                }
-
-                getString(R.string.error_permission_not_granted, permissionName)
-            }
         }
 
         formatters.add<IOException> {

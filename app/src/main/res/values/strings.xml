@@ -12,6 +12,8 @@
     <string name="banned">Your account is banned until %1$s from now. Reason: %2$s</string>
     <string name="banned_forever">Your account is banned forever. Reason: %s</string>
     <string name="cancel">Cancel</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
     <string name="install_update">Install</string>
     <string name="dummy_text" translatable="false">Lorem ipsum dolor sit amet, consetetur sadipscing elitr,  sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. </string>
     <string name="dummy_post_date">3 hours ago</string>
@@ -20,11 +22,12 @@
     <string name="error_connect_exception_https">Could not connect to host via https: %s</string>
     <string name="error_conversion">An error occurred while decoding the api response</string>
     <string name="error_exception_of_type">No message provided, type of error was %s</string>
-    <string name="error_host_not_found">A hostname could not be resolved. Please check your connectivty.</string>
+    <string name="error_host_not_found">A hostname could not be resolved. Please check your connectivity.</string>
+    <string name="error_offline">You are offline. Please check your internet connection.</string>
     <string name="error_not_authorized">Looks like you are not signed in (or banned)</string>
     <string name="error_not_found">The request returned not found (404)</string>
     <string name="error_nullpointer">A programming error occurred. I am very sorry.</string>
-    <string name="error_oom">The app ran of memory. This might be your old smartphone or a bug in the app.</string>
+    <string name="error_oom">The app ran out of memory. This might be your old smartphone or a bug in the app.</string>
     <string name="error_timeout">A timeout occurred during a network request.</string>
     <string name="error_service_unavailable">Looks like pr0gramm is not available right now. Please check https://twitter.com/pr0gramm if this error persists.</string>
     <string name="hint_password">Password</string>
@@ -48,12 +51,11 @@
     <string name="type_sfw">sfw</string>
     <string name="type_seen">Already seen</string>
     <string name="type_pol">pol</string>
-    <string name="prefcat_behaviour">Behaviour</string>
     <string name="pref_seen_indicator_style">Mark images as seen</string>
 
     <string name="indicator_none">No indicator</string>
     <string name="indicator_icon">Icon</string>
-    <string name="pref_seen_indicator_style_summary">Specifies the style how already viewed items are marked in the feed</string>
+    <string name="pref_seen_indicator_style_summary">Mark items you have already seen in the feed.</string>
     <string name="error_socket">A network error occurred. Just try again.</string>
     <string name="dummy_tags" translatable="false">würde, Kreiselficker</string>
     <string name="add_new_tag_summary">Type a new tag to add to the post. You can separate multiple tags <b>with a comma.</b></string>
@@ -67,7 +69,7 @@
     <string name="action_download">Download</string>
     <string name="error_could_not_create_download_directory">Could not create download directory.</string>
     <string name="logout">Logout</string>
-    <string name="are_you_sure_to_logout">Are you sure to logout on this device?</string>
+    <string name="are_you_sure_to_logout">Are you sure you want to log out on this device?</string>
     <string name="benis_graph_explanation">This is your personal benis graph. It shows the changes in your benis in the past seven days.</string>
 
     <string name="zoom">Zoom</string>
@@ -109,14 +111,10 @@
     <string name="inbox_type_comments_in">Comments</string>
     <string name="inbox_type_comments_out">My Comments</string>
     <string name="action_send">Send</string>
-    <string name="prefcat_visual_title">Visual</string>
+    <string name="prefcat_visual_title">Display</string>
     <string name="prefcat_settings_title">Settings</string>
-    <string name="prefcat_behaviour_summary">Behaviour settings like double tap to vote, notifications and other stuff.</string>
-    <string name="prefcat_visual_summary">Customize how some parts of the app should look like.</string>
     <string name="pref_confirm_play_on_mobile_title">Confirm on mobile</string>
     <string name="pref_confirm_play_on_mobile_summary">Confirm playback on mobile to conserve bandwidth.</string>
-    <string name="prefcat_update">Updates</string>
-    <string name="prefcat_update_summary">Configure updates and betas here</string>
     <string name="pref_load_hq_image_in_zoomview_title">High quality in zoom view</string>
     <string name="pref_load_hq_image_in_zoomview_summary">Automatically load hq version of image in zoom view, if available.</string>
     <string name="share">Share</string>
@@ -133,12 +131,12 @@
     <string name="upload_title">Upload</string>
     <string name="upload_tags">Tags, comma-separated</string>
 
-    <string name="upload_small_print_footer" translatable="false">Unfähigkeit, diese Regeln zu befolgen, wird mit einer Sperrung Deines Accounts honoriert. Diskussionen um die Sperrung werden die Sperrung verlängern.</string>
+    <string name="upload_small_print_footer" translatable="false">Unfähigkeit, diese Regeln zu befolgen, wird mit einer Sperrung deines Accounts honoriert. Diskussionen um die Sperrung werden die Sperrung verlängern.</string>
     <string name="upload_small_print_header" translatable="false">DAS KLEINGEDRUCKTE – LIES ES!</string>
     <string name="upload_checking_if_upload_is_allowed">Checking if upload is allowed</string>
     <string name="upload_not_allowed">Upload not allowed</string>
     <string name="upload_not_allowed_description">Limit for today is reached. You need to wait until you are allowed to do another upload (a longer benis is required alternatively!)</string>
-    <string name="user_info_uploads">Goto uploads</string>
+    <string name="user_info_uploads">Go to uploads</string>
     <string name="dialog_action_add">Add</string>
     <string name="upload_error_blacklisted">This image is blacklisted from pr0gramm.</string>
     <string name="upload_error_internal">Internal server error. This will probably resolve itself within hours.</string>
@@ -164,7 +162,6 @@
     <string name="share_direct_link">Link to image</string>
     <string name="share_direct">As file</string>
     <string name="dummy_benis_delta" translatable="false">↑100</string>
-    <string name="prefcat_misc">Miscellaneous</string>
     <string name="action_contact">Contact</string>
     <string name="action_search_image">Search image</string>
     <string name="pref_image_search_engine_title">Image reverse search</string>
@@ -182,15 +179,19 @@
     <string name="pref_single_tap_for_fullscreen_summary">Tap on the image for fullscreen.</string>
     <string name="prefcat_post">Post view</string>
     <string name="warn_post_can_not_be_viewed">This post is not visible with your current filter settings.</string>
-    <string name="warn_show_post_anyways">Show anyways</string>
+    <string name="warn_show_post_anyways">Show anyway</string>
     <string name="error_ssl_error">Could not perform ssl handshake.</string>
     <string name="share_using">Share using</string>
-    <string name="kpi_desc_uploads">UPLOADS</string>
-    <string name="kpi_desc_collected">COLLECTED</string>
-    <string name="kpi_desc_comments">COMMENTS</string>
-    <string name="kpi_desc_tags">TAGS</string>
-    <string name="upper_benis">BENIS</string>
+    <string name="kpi_desc_uploads">Uploads</string>
+    <string name="kpi_desc_collected">Collected</string>
+    <string name="kpi_desc_comments">Comments</string>
+    <string name="kpi_desc_tags">Tags</string>
+    <string name="user_info_benis">Benis</string>
+    <string name="user_action_message">Message</string>
+    <string name="user_action_block">Block</string>
     <string name="write_message_placeholder">Message</string>
+    <string name="conversation_today">Today</string>
+    <string name="conversation_yesterday">Yesterday</string>
     <string name="write_message_title">To %s</string>
     <string name="write_message_send">SEND</string>
     <string name="write_message_cannot_receive_messages">%s cannot receive messages</string>
@@ -205,7 +206,7 @@
     <string name="pref_confirm_play_on_mobile_human__video_only"><![CDATA[Video & gif only]]></string>
     <string name="share_with">Share with…</string>
     <string name="preload_info_hint">Preloading started. The app will automatically remove preloaded files older than one day when you press the preload button. You can clean preloaded files in the settings.</string>
-    <string name="preload_not_on_mobile">You are currently not on wifi - preloading might drain your data volume. Would you like to continue anyways?</string>
+    <string name="preload_not_on_mobile">You are currently not on wifi - preloading might drain your data volume. Would you like to continue anyway?</string>
     <string name="action_feed_type_random">Random</string>
     <string name="filter_format_random">Random</string>
     <string name="action_feed_type_controversial">Controversial</string>
@@ -225,7 +226,6 @@
     <string name="pref_video_quality_human__high">High</string>
     <string name="pref_video_quality_human__extrahigh">Extra high</string>
 
-    <string name="error_permission_not_granted">The permission \'%s\' is required but was not granted.</string>
 
     <string name="user_banned">Banned for %s</string>
     <string name="user_banned_self">Banned voluntarily for %s</string>
@@ -237,7 +237,7 @@
     <string name="notification_update_available_text">A new update for the pr0gramm app to version %s is available.</string>
     <string name="hint_user_search_dialog">Enter the name of the user you want to search. If it is an active user, auto completion might help you.</string>
     <string name="error_json">Could not parse the response from the pr0gramm server.</string>
-    <string name="could_not_load_feed_json">Could not load feed. The response looks a bit like as if you are in some wifi that does not allow internet access.</string>
+    <string name="could_not_load_feed_json">Could not load feed. The response looks as if you are in some wifi that does not allow internet access.</string>
     <string name="pref_pseudo_clear_tag_suggestions_title">Clear search history</string>
     <string name="pref_pseudo_clear_tag_suggestions_summary">Clear your search history.</string>
     <string name="pref_pseudo_clear_tag_suggestions_notification">Search history cleared</string>
@@ -250,7 +250,6 @@
     <string name="reason">Reason</string>
     <string name="action_delete">Delete</string>
     <string name="action_delete_item">Delete item</string>
-    <string name="prefcat_theme">Theme</string>
     <string name="pref_theme_summary">You can select one out of multiple themes. Do you like <i>Bewährtes Orange</i> or do you prefer <i>Angenehmes Grün</i>?</string>
     <string name="pref_theme_title">Select app theme</string>
     <string name="pref_enable_quick_peek_title">Quick preview</string>
@@ -280,8 +279,8 @@
     <string name="pref_use_incognito_browser_summary">Open links from comments in firefox focus browser with no history.</string>
     <string name="action_invite">Invites</string>
     <string name="invites_title">Invites</string>
-    <string name="invite_description" translatable="false">Wenn Du keine Neuschwuchtel oder Fliesentischbesitzer bist und ein paar Invites übrig hast, kannst du hier Deine Freunde zu pr0gramm einladen.</string>
-    <string name="invite_description_warning" translatable="false">Beachte, dass Du für jeden eingeladenen Benutzer bürgst und automatisch bei jedem Ban für die halbe Zeit mit gesperrt wirst!</string>
+    <string name="invite_description" translatable="false">Wenn du keine Neuschwuchtel oder Fliesentischbesitzer bist und ein paar Invites übrig hast, kannst du hier deine Freunde zu pr0gramm einladen.</string>
+    <string name="invite_description_warning" translatable="false">Beachte, dass du für jeden eingeladenen Benutzer bürgst und automatisch bei jedem Ban für die halbe Zeit mit gesperrt wirst!</string>
     <string name="invite_send">Send invite</string>
     <string name="invite_email_hint" translatable="false">gamb@pr0gramm.com</string>
     <string name="error_email">Must be a valid email</string>
@@ -296,21 +295,21 @@
     <string name="action_unfollow">Unfollow</string>
     <string name="pref_override_youtube_links_summary">Show youtube links in YouTube app even if incognito browser is activated.</string>
     <string name="pref_override_youtube_links_title">YouTube App</string>
-    <string name="error_rate_limited">Oops, this operation can not be executed. You are currently ratelimited. Maybe you are voting too much too fast?</string>
+    <string name="error_rate_limited">Oops, this operation can not be executed. You are currently rate limited. Maybe you are voting too much too fast?</string>
     <string name="error_json_mapping">The api response could not be parsed: %s</string>
     <string name="error_origin_timeout_ddos">Looks like pr0gramm is currently not available, maybe DDoS?</string>
     <string name="collections_of">Collections of %s</string>
     <string name="media_exo_error">Could not play video. Error is: %s.</string>
     <string name="media_exo_error_io">A network failure occurred (%s).</string>
     <string name="report_video_summary">Size: %1$dx%2$d, format %3$s, duration: %4$f</string>
-    <string name="report_video_stream">Stream, typ: %1$s, codec: %2$s</string>
+    <string name="report_video_stream">Stream, type: %1$s, codec: %2$s</string>
     <string name="media_exo_error_topbit">This video has an invalid format and can not be played by your device.</string>
     <string name="upload_error_video_too_small">Video resolution too small (must be at least 0.09 megapixel).</string>
-    <string name="upload_error_video_too_large">Video resolution too large (must not be more than 16.7 megapixel)-</string>
+    <string name="upload_error_video_too_large">Video resolution too large (must not be more than 16.7 megapixel).</string>
     <string name="upload_error_video_too_long">Video duration is too long, must be at most 180sec.</string>
     <string name="upload_error_video_codec">Invalid codec - vp8 or h264 for video and aac, vorbis or opus for audio allowed.</string>
     <string name="upload_error_video_streams">Invalid streams - must contain exactly one video stream and at most one audio stream.</string>
-    <string name="upload_error_video_container">Invalid container/codec combination, like vp8 in an mp4 codec.</string>
+    <string name="upload_error_video_container">Invalid container/codec combination, like vp8 in an mp4 container.</string>
     <string name="upload_error_video">Reason:</string>
     <string name="dialog_dont_show_again">Don\'t show again</string>
     <string name="login_register">New account</string>
@@ -322,12 +321,12 @@
     <string name="error_cloudflare">Looks like cloudflare is blocking your ip address.</string>
     <string name="error_blocked">Looks like your provider is blocking pr0gramm. Are you using some kind of free wifi?</string>
     <string name="error_proxy_timeout">A timeout occurred while accessing the pr0gramm servers.</string>
-    <string name="feedback_delete_post_hint" translatable="false">Bei Löschanfragen bitte die exakte Adresse (URL), sowie ausreichende Beweise angeben, dass Du der Urheber des Bildes bist oder in seinem Auftrag handelst. Ist es dein eigener Upload, kannst du ihn auch selbst löschen, schaue dafür in die FAQ: https://pr0gramm.com/faq:delete</string>
+    <string name="feedback_delete_post_hint" translatable="false">Bei Löschanfragen bitte die exakte Adresse (URL), sowie ausreichende Beweise angeben, dass du der Urheber des Bildes bist oder in seinem Auftrag handelst. Ist es dein eigener Upload, kannst du ihn auch selbst löschen, schaue dafür in die FAQ: https://pr0.app/faq:delete</string>
     <string name="login_password_recovery">Forgot password</string>
     <string name="hint_email">Email address</string>
     <string name="submit">Submit</string>
     <string name="request_password_recovery_title">Password recovery</string>
-    <string name="request_password_recovery_popup_hint">A mail containing a link to change recover the password was sent to the provided address.</string>
+    <string name="request_password_recovery_popup_hint">A mail containing a link to recover the password was sent to the provided address.</string>
     <string name="action_change">Change</string>
     <string name="password_recovery_success">Password was changed successfully. You can now try to log in using the new password.</string>
     <string name="password_recovery_error">Failed to change password.</string>
@@ -339,9 +338,17 @@
     <string name="search_score_max">Maximum benis: %s</string>
     <string name="search_score_0">Minimum benis: no minimum</string>
     <string name="search_without_custom_tags">Exclude custom tags:</string>
-    <string name="search_without_tags">Exclude:</string>
-    <string name="search_advanced">ADVANCED</string>
-    <string name="search_search">SEARCH</string>
+    <string name="search_show_tags">Show:</string>
+    <string name="search_media">Media:</string>
+    <string name="search_only">Only:</string>
+    <string name="search_media_all">All</string>
+    <string name="search_media_images">Images</string>
+    <string name="search_media_videos">Videos</string>
+    <string name="search_hide_filters">Hide filters</string>
+    <string name="search_more_filters">More filters</string>
+    <string name="search_advanced">Help</string>
+    <string name="search_reset">Reset</string>
+    <string name="search_custom_excludes_hint">e.g. süßvieh kadse</string>
     <string name="preload_ongoing">Preloading…</string>
     <string name="preload_finished">Finished preloading</string>
     <string name="preload_failed">Preloading failed</string>
@@ -372,7 +379,7 @@
     <string name="badge_deleted_items">Requested deletion of %d of his own items</string>
     <string name="badge_deleted_comments">Requested deletion of %d of his own comments</string>
     <string name="badge_time">More than %s years on pr0gramm</string>
-    <string name="badge_premium">Supported us with more than %d month of pr0mium</string>
+    <string name="badge_premium">Supported us with more than %d months of pr0mium</string>
     <string name="badge_premium_gift">Gave pr0mium %d times to other users</string>
 
     <string name="dt_for_few_second">a few seconds</string>
@@ -380,7 +387,7 @@
     <string name="dt_for_one_minute">1 minute</string>
     <string name="dt_for_n_minutes">$d minutes</string>
     <string name="dt_for_one_hour">1 hour</string>
-    <string name="dt_for_one_hour_1_minutes">1 hour and 1 minutes</string>
+    <string name="dt_for_one_hour_1_minutes">1 hour and 1 minute</string>
     <string name="dt_for_one_hour_n_minutes">1 hour and $r minutes</string>
     <string name="dt_for_n_hours">$d hours</string>
     <string name="dt_for_one_day">1 day</string>
@@ -393,7 +400,7 @@
     <string name="dt_for_n_weeks">$d weeks</string>
     <string name="dt_for_one_month">1 month</string>
     <string name="dt_for_one_month_1_weeks">1 month and 1 week</string>
-    <string name="dt_for_one_month_n_weeks">1 month and 1 week</string>
+    <string name="dt_for_one_month_n_weeks">1 month and $r weeks</string>
     <string name="dt_for_n_month">$d months</string>
     <string name="dt_for_one_year">1 year</string>
     <string name="dt_for_one_year_1_month">1 year and 1 month</string>
@@ -429,7 +436,6 @@
     <string name="dt_since_label_past">%s ago</string>
 
     <string name="add_tags_opinion_hint">Please be aware that tags are not a place to voice your opinion but rather to describe the image.</string>
-    <string name="action_actions">ACTIONS</string>
     <string name="delete_comment_soft">Soft delete (replace with <i>[gelöscht]</i>)</string>
     <string name="benisgraph_empty">There is not yet enough data to\ngenerate a real graph.</string>
     <string name="error_feed_not_public__item">This collection of %s is not public. Do you want to open the post in /new?</string>
@@ -453,6 +459,30 @@
     <string name="pref_rotate_in_fullscreen_title">Rotate videos</string>
     <string name="pref_rotate_in_fullscreen_summary">Automatically rotate videos in fullscreen to make them even larger.</string>
     <string name="stats_title_benis_change">Changes to your benis</string>
+    <string name="stats_title_score">Benis by type</string>
+    <string name="stats_title_abs_score">Votes received</string>
+    <string name="stats_title_account">Your account</string>
+    <string name="stats_title_top_posts">Your best posts</string>
+    <string name="stats_title_lowest_posts">Your worst posts</string>
+    <string name="stats_title_collected_posts">Your most faved posts</string>
+    <string name="stats_title_top_comments">Your best comments</string>
+    <string name="stats_title_lowest_comments">Your worst comments</string>
+    <string name="stats_title_faved_comments">Your most faved comments</string>
+    <string name="stats_title_top_tags">Your best tags</string>
+    <string name="stats_title_lowest_tags">Your worst tags</string>
+    <string name="stats_posts">POSTS</string>
+    <string name="stats_comments">COMMENTS</string>
+    <string name="stats_tags">TAGS</string>
+    <string name="stats_faved_posts">FAVED POSTS</string>
+    <string name="stats_faved_comments">FAVED COMMENTS</string>
+    <string name="stats_followers">FOLLOWERS</string>
+    <string name="stats_subscribed">SUBSCRIBED</string>
+    <string name="stats_messages_received">RECEIVED</string>
+    <string name="stats_messages_sent">SENT</string>
+    <string name="stats_conversations">CONVERSATIONS</string>
+    <string name="stats_blocked_users">BLOCKED USERS</string>
+    <string name="stats_blocked_tags">BLOCKED TAGS</string>
+    <string name="stats_blocked_by">BLOCKED BY</string>
     <string name="notification_channel_new_message">New private message</string>
     <string name="notification_channel_new_comment">New comment reply</string>
     <string name="notification_channel_preload">Preloading</string>
@@ -479,7 +509,7 @@
     <string name="hint_new_items_some">%d new posts</string>
     <string name="hint_new_items_one">One new post</string>
     <string name="hint_refresh_load">Refresh</string>
-    <string name="perf_sync_backup_title">Backup "Seen"</string>
+    <string name="pref_sync_backup_title">Backup "Seen"</string>
     <string name="pref_sync_backup_summary">Automatically sync and backup seen images</string>
     <string name="error_could_not_load_comments">Could not load comments.\nSwipe down to try again.</string>
     <string name="loading_comments">Loading comments…</string>
@@ -495,7 +525,7 @@
     <string name="conversation_empty">No messages yet\n¯\\_(ツ)_/¯</string>
     <string name="conversation_load_error">Could not load conversation.</string>
     <string name="error_senderIsRecipient">Can not send message to yourself.</string>
-    <string name="action_profile">Goto profile</string>
+    <string name="action_profile">Go to profile</string>
     <string name="notification_hint_unread">%d unread</string>
     <string name="add_tags_hint">Add tags to your upload to describe the image or video and to make it searchable. Multiple tags must be separated by commas.</string>
     <string name="bookmark_hint_delete">Long press bookmark to delete.</string>
@@ -505,7 +535,7 @@
     <string name="error_bookmark">Error processing bookmarks: %s</string>
     <string name="error_invalid_download_directory">The selected directory is not usable. Please select a different directory or storage provider.</string>
     <string name="prefcat_privacy_screen_title">Privacy</string>
-    <string name="prefcat_privacy_screen_summary">Privacy settings</string>
+    <string name="prefcat_privacy_screen_summary">Incognito browser and keyboard, search history and screenshots.</string>
     <string name="action_open_in_admin">Open in Admin</string>
     <string name="old_android_reminder">Your android version is very old. App support will be discontinued soon.</string>
     <string name="pref_colorful_comment_lines_title">Colorful comment lines</string>
@@ -517,7 +547,7 @@
     <string name="hint_captcha">Captcha</string>
     <string name="hint_no_email">Username, not Email</string>
     <string name="pref_use_tag_as_title_title">Top tag as title</string>
-    <string name="pref_use_tag_as_title_sumary">Use the top tag of a post as the post views title.</string>
+    <string name="pref_use_tag_as_title_summary">Use the top tag of a post as the title of the post view.</string>
     <string name="action_follow_off">Don\'t follow</string>
     <string name="action_follow_normal">Follow in \'stelz\'</string>
     <string name="action_follow_full">Notify on new post</string>
@@ -546,6 +576,10 @@
     <string name="inbox_type_all">All</string>
     <string name="inbox_type_stalk">Stalk</string>
     <string name="inbox_type_digests">Highlights</string>
+    <plurals name="digest_post_count">
+        <item quantity="one">%d post</item>
+        <item quantity="other">%d posts</item>
+    </plurals>
     <string name="inbox_type_notifications">Notifications</string>
     <string name="action_to_conversation">Open conversation</string>
     <string name="message_type_comment">Comment</string>
@@ -568,10 +602,10 @@
     <string name="collection_edit">Edit collection</string>
     <string name="collection_new">New collection</string>
     <string name="action_save">Save</string>
-    <string name="collection_prive">Private</string>
+    <string name="collection_private">Private</string>
     <string name="collection_public">Public</string>
-    <string name="collecton_added">Added to collection</string>
-    <string name="collecton_adding">Adding…</string>
+    <string name="collection_added">Added to collection</string>
+    <string name="collection_adding">Adding…</string>
     <string name="collection_delete_confirm">Do you really want to delete this collection? The collection can not be restored.</string>
     <string name="download_failed">Download failed.</string>
     <string name="hint_sending">…</string>
@@ -590,8 +624,8 @@
     <string name="pref_upvote_on_collect_title"><![CDATA[Collect & Upvote]]></string>
     <string name="pref_upvote_on_collect_summary">Automatically upvote collected items</string>
     <string name="hint_upvote_on_collect">Do you want to automatically upvote a post when you add it to a collection?</string>
-    <string name="pref_use_doh_summary">Use DNS over HTTPS via cloudflare</string>
-    <string name="pref_use_doh_title">Uses encrypted DNS over HTTPS using the Cloudflare server 1.1.1.1. This might help if your company or ISP tries to block access to pr0gramm via dns.</string>
+    <string name="pref_use_doh_summary">Uses encrypted DNS over HTTPS using the Cloudflare server 1.1.1.1. This might help if your company or ISP tries to block access to pr0gramm via dns.</string>
+    <string name="pref_use_doh_title">Use DNS over HTTPS via cloudflare</string>
     <string name="bookmark_inverse_title">No %s</string>
     <string name="hint_exclude_tag">Exclude this tag</string>
     <string name="hint_shrink_image">The image you\'ve selected is too large. Let the app shrink the image for you.</string>
@@ -605,17 +639,17 @@
     <string name="action_verify">Verify</string>
     <string name="action_not_now">Not now</string>
     <string name="action_age_verification">Age verification</string>
-    <string name="prefcat_behaviour__sync_title">Sync Settings</string>
+    <string name="prefcat_behaviour__sync_title">Sync</string>
     <string name="pref_sync_site_settings_title">Sync site settings</string>
     <string name="pref_sync_site_settings_summary">Enable to sync some settings between the website and the app.</string>
     <string name="pref_use_secondary_servers_title">Secondary Server</string>
-    <string name="pref_use_secondary_servers_summary">Uses a second set of servers to access pr0gramm. This might help if you encounter a very slow connection using the default servers - might help for Telekom Customers.</string>
+    <string name="pref_use_secondary_servers_summary">Uses a second set of servers to access pr0gramm. This might help if you encounter a very slow connection using the default servers - might help for Telekom customers.</string>
     <string name="pref_rotate_vote_view_title">Rotate blussi/minus buttons</string>
     <string name="pref_rotate_vote_view_summary">pr0mium only: This option brings the rotation of the blussi and minus buttons back.</string>
     <string name="user_validate_success">You are now age verified</string>
     <string name="user_validate_failed">Validation failed, token is invalid.</string>
     <string name="uploads_of">Uploads of %s</string>
-    <string name="collection_x_of_user">%s of %s</string>
+    <string name="collection_x_of_user">%1$s of %2$s</string>
     <string name="pref_video_quality_values_summary">Adaptive reduces the data usage on mobile networks.</string>
     <string name="pref_video_quality_values_title">Video quality</string>
     <string name="action_feed_type_junk">Junk</string>
@@ -624,8 +658,21 @@
     <string name="pref_pseudo_language_title">Language</string>
     <string name="pref_pseudo_language_summary">Change the app language independent of your system language</string>
     <string name="language_picker_title">Choose language</string>
-    <string name="language_picker_subtitle">Please choose one of the available languages.</string>
-    <string name="language_picker_dismiss">Dismiss</string>
-    <string name="language_picker_confirm">Confirm</string>
+    <string name="prefcat_feed_summary">Start feed, seen markers and categories in the drawer.</string>
+    <string name="prefcat_post_summary">Tap actions, tags, comments and menu items.</string>
+    <string name="prefcat_post__controls">Controls</string>
+    <string name="prefcat_network_title">Data &amp; network</string>
+    <string name="prefcat_network_summary">Data usage, connection, downloads and preloaded files.</string>
+    <string name="prefcat_network__connection">Connection</string>
+    <string name="prefcat_storage">Storage</string>
+    <string name="prefcat_sync_summary">Sync site settings and seen items with your account.</string>
+    <string name="prefcat_about">About &amp; updates</string>
+    <string name="action_edit_comment">Edit</string>
+    <string name="edit_comment_title">Edit comment</string>
+    <string name="comment_edited_successful">Comment edited</string>
+    <string name="error_comment_edit_expired">Comments can only be edited within five minutes after posting.</string>
+    <string name="error_comment_edit">Could not edit the comment (%s).</string>
+    <string name="edit_comment_countdown">You can edit your comment for another %s.</string>
+    <string name="edit_comment_expired">The edit time is over, the comment can no longer be changed.</string>
 </resources>
 

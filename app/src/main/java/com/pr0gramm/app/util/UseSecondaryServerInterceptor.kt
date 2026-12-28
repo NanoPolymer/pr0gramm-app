@@ -1,7 +1,7 @@
 package com.pr0gramm.app.util
 
+import com.pr0gramm.app.Pr0Domain
 import com.pr0gramm.app.Settings
-import com.pr0gramm.app.services.MediaDomain
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -20,11 +20,18 @@ class UseSecondaryServerInterceptor : Interceptor {
     }
 
     private fun injectSecondaryServer(url: HttpUrl): HttpUrl {
-        return when (url.host) {
-            "img.$MediaDomain" -> url.newBuilder().host("images.$MediaDomain").build()
-            "vid.$MediaDomain" -> url.newBuilder().host("videos.$MediaDomain").build()
-            "full.$MediaDomain" -> url.newBuilder().host("fullsize.$MediaDomain").build()
-            else -> url
+        val (subdomain, domain) = url.host.split('.', limit = 2).takeIf { it.size == 2 } ?: return url
+        if (domain != Pr0Domain && domain != "pr0gramm.com") {
+            return url
         }
+
+        val secondary = when (subdomain) {
+            "img" -> "images"
+            "vid" -> "videos"
+            "full" -> "fullsize"
+            else -> return url
+        }
+
+        return url.newBuilder().host("$secondary.$domain").build()
     }
 }

@@ -75,6 +75,10 @@ interface Api {
     @GET("/api/user/identifier")
     suspend fun identifier(): Identifier
 
+    // blocking on purpose, it is called from inside an OkHttp interceptor
+    @GET("/api/user/avToken")
+    fun avToken(): retrofit2.Call<AvToken>
+
     @FormUrlEncoded
     @POST("/api/profile/block")
     suspend fun block(
@@ -103,6 +107,14 @@ interface Api {
     ): NewComment
 
     @FormUrlEncoded
+    @POST("/api/comments/editOwn")
+    suspend fun editOwnComment(
+            @Field("_nonce") nonce: Nonce?,
+            @Field("commentId") commentId: Long,
+            @Field("comment") comment: String
+    ): EditOwnComment
+
+    @FormUrlEncoded
     @POST("/api/comments/delete")
     suspend fun hardDeleteComment(
             @Field("_nonce") nonce: Nonce?,
@@ -128,6 +140,12 @@ interface Api {
     suspend fun sync(
             @Query("offset") offset: Long
     ): Sync
+
+    @GET("/api/stats/scoreHistory")
+    suspend fun scoreHistory(): ScoreHistory
+
+    @GET("/api/stats/user")
+    suspend fun userStats(): UserStats
 
     @FormUrlEncoded
     @POST("/api/user/sitesettings")
@@ -191,7 +209,9 @@ interface Api {
     @GET("/api/inbox/digests")
     suspend fun inboxDigests(
             @Query("older")
-            older: Long?
+            older: Long?,
+            @Query("markAsRead")
+            markAsRead: Boolean? = null,
     ): DigestsInbox
 
     @GET("/api/profile/comments")
@@ -440,11 +460,13 @@ interface Api {
     @GET("api/user/me")
     suspend fun me(): MeInfo
 
-    @GET("api/seen/bits")
-    suspend fun seenBitsGet(): SeenBits
+    /** Raw, uncompressed seen bits. Answers 304 if the etag still matches, 404 if there is no data yet. */
+    @GET("api/seen/data?compressed=false")
+    suspend fun seenData(@Header("If-None-Match") etag: String?): Response<okhttp3.ResponseBody>
 
-    @POST("api/seen/update")
-    suspend fun seenBitsUpdate(
+    /** Merges the deflated bits in the body into the seen bits on the server. */
+    @POST("api/seen/update?partial=1")
+    suspend fun seenBitsUpdatePartial(
             @Header("X-pr0gramm-Nonce") nonce: Nonce?,
             @Header("X-pr0gramm-Bits-Version") version: Int,
             @Body body: RequestBody,
@@ -605,7 +627,8 @@ interface Api {
                 val inactive: Boolean = false,
                 @Json(name = "commentDelete") val commentDeleteCount: Int,
                 @Json(name = "itemDelete") val itemDeleteCount: Int,
-                val canReceiveMessages: Boolean = true
+                val canReceiveMessages: Boolean = true,
+                val avatar: String? = null
         )
 
         @JsonClass(generateAdapter = true)
@@ -621,6 +644,13 @@ interface Api {
 
     @JsonClass(generateAdapter = true)
     class Identifier(val identifier: String)
+
+    @JsonClass(generateAdapter = true)
+    class AvToken(
+            val token: String? = null,
+            val validUntil: Instant? = null,
+            override val error: String? = null,
+    ) : HasError
 
     @JsonClass(generateAdapter = true)
     class Login(
@@ -712,6 +742,12 @@ interface Api {
     )
 
     @JsonClass(generateAdapter = true)
+    class EditOwnComment(
+            val success: Boolean = true,
+            val error: String? = null,
+    )
+
+    @JsonClass(generateAdapter = true)
     class NewTag(
             val tagIds: List<Long> = listOf(),
             val tags: List<Tag> = listOf()
@@ -778,6 +814,79 @@ interface Api {
     )
 
     @JsonClass(generateAdapter = true)
+    class ScoreHistory(val history: List<Point>) {
+        @JsonClass(generateAdapter = true)
+        class Point(val created: Instant, val score: Int)
+    }
+
+    @JsonClass(generateAdapter = true)
+    class UserStats(
+            val score: Scores,
+            val absScore: Scores,
+            val favCount: FavCount,
+            val followers: Followers,
+            val messages: Messages,
+            val blocks: Blocks,
+            val topScoredItems: List<Item> = listOf(),
+            val lowestScoredItems: List<Item> = listOf(),
+            val topCollectedItems: List<Item> = listOf(),
+            val topScoredComments: List<Comment> = listOf(),
+            val lowestScoredComments: List<Comment> = listOf(),
+            val topFavedComments: List<Comment> = listOf(),
+            val topScoredTags: List<Tag> = listOf(),
+            val lowestScoredTags: List<Tag> = listOf(),
+    ) {
+        @JsonClass(generateAdapter = true)
+        class Scores(val items: Int, val comments: Int, val tags: Int)
+
+        @JsonClass(generateAdapter = true)
+        class FavCount(val items: Int, val comments: Int)
+
+        @JsonClass(generateAdapter = true)
+        class Followers(val count: Int, val subscribed: Int)
+
+        @JsonClass(generateAdapter = true)
+        class Messages(val received: Int, val send: Int, val conversations: Int)
+
+        @JsonClass(generateAdapter = true)
+        class Blocks(val blockedUsers: Int, val blockedTags: Int, val blockedByUsers: Int)
+
+        @JsonClass(generateAdapter = true)
+        class Item(
+                val id: Long,
+                val up: Int = 0,
+                val down: Int = 0,
+                val thumb: String = "",
+                val flags: Int = 0,
+                val count: Int? = null,
+        )
+
+        @JsonClass(generateAdapter = true)
+        class Comment(
+                val id: Long,
+                val itemId: Long,
+                val content: String,
+                val up: Int,
+                val down: Int,
+                val thumb: String? = null,
+                val flags: Int = 0,
+                val commentCreated: Instant,
+                val count: Int? = null,
+        )
+
+        @JsonClass(generateAdapter = true)
+        class Tag(
+                val itemId: Long,
+                val tag: String,
+                val up: Int,
+                val down: Int,
+                val thumb: String? = null,
+                val flags: Int = 0,
+                val created: Instant,
+        )
+    }
+
+    @JsonClass(generateAdapter = true)
     class InboxCounts(
             val comments: Int = 0,
             val mentions: Int = 0,
@@ -787,6 +896,9 @@ interface Api {
             val digests: Int = 0
     ) {
         val total: Int get() = comments + mentions + messages + notifications + follows + digests
+
+        // digests (highlights) are not part of the inbox
+        val inbox: Int get() = total - digests
     }
 
     @JsonClass(generateAdapter = true)
@@ -899,7 +1011,8 @@ interface Api {
             val mark: Int,
             val name: String,
             val unreadCount: Int,
-            val canReceiveMessages: Boolean = true
+            val canReceiveMessages: Boolean = true,
+            val avatar: String? = null,
     )
 
     @JsonClass(generateAdapter = true)
@@ -998,16 +1111,6 @@ interface Api {
     )
 
 
-    @JsonClass(generateAdapter = true)
-    data class SeenBits(
-            /** Same user ID as returned by /api/user/me. */
-            val userIdentifier: String,
-            /** Server sends the base64 encoded value of compressed seen bits. Automatically decoded by Retrofit. */
-            val value: ByteArray,
-            /** Current version of seen bits. */
-            val version: Int,
-    )
-
     /**
      * @property version
      */
@@ -1016,6 +1119,8 @@ interface Api {
             val success: Boolean,
             /** New version of seen bits. */
             val version: Int,
+            /** Etag of the merged seen bits. */
+            val etag: String? = null,
     )
 
     enum class BanMode {
@@ -1029,5 +1134,5 @@ interface Api {
     }
 }
 
-// To work around some quirks in moshis serialization we use java.util.Map here.
-typealias GenericSettings = java.util.Map<String, Object?>
+// Suppress wildcards so retrofit sees Map<String, Object> like before.
+typealias GenericSettings = Map<String, @JvmSuppressWildcards Any?>

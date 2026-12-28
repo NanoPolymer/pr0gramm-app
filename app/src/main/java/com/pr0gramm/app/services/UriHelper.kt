@@ -3,6 +3,7 @@ package com.pr0gramm.app.services
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
+import com.pr0gramm.app.Pr0Domain
 import com.pr0gramm.app.Settings
 import com.pr0gramm.app.api.pr0gramm.Thumbnail
 import com.pr0gramm.app.feed.FeedItem
@@ -95,7 +96,7 @@ class UriHelper private constructor(private val context: Context) {
             return Uri.parse("https:$image")
         }
 
-        val builder = Uri.parse("https://pr0gramm.com/media/badges/").buildUpon()
+        val builder = Uri.parse("https://$Pr0Domain/media/badges/").buildUpon()
         return if (image.startsWith("/")) {
             builder.path(image).build()
         } else {
@@ -106,7 +107,7 @@ class UriHelper private constructor(private val context: Context) {
     private fun start(): Uri.Builder {
         return Uri.Builder()
             .scheme("https")
-            .authority("pr0gramm.com")
+            .authority(Pr0Domain)
     }
 
     object NoPreload {
@@ -133,6 +134,20 @@ class UriHelper private constructor(private val context: Context) {
             return absoluteJoin(start("img"), image)
         }
 
+        /**
+         * Small webp version of a user avatar, or null if the api gave us no valid file name.
+         */
+        fun avatarSmall(avatar: String?): Uri? {
+            // same check as the web app, the name must not contain a path
+            if (avatar == null || !avatarFileName.matches(avatar)) {
+                return null
+            }
+
+            return start("avatar").path(avatar.dropLast(4) + "_small.webp").build()
+        }
+
+        private val avatarFileName = Regex("[a-f0-9]{32,64}\\.png", RegexOption.IGNORE_CASE)
+
         fun subtitle(subtitle: String): Uri {
             return absoluteJoin(start("img"), subtitle)
         }
@@ -149,7 +164,7 @@ class UriHelper private constructor(private val context: Context) {
         private fun start(subdomain: String): Uri.Builder {
             return Uri.Builder()
                 .scheme("https")
-                .authority("$subdomain.$MediaDomain")
+                .authority("$subdomain.$Pr0Domain")
         }
     }
 
@@ -167,11 +182,6 @@ class UriHelper private constructor(private val context: Context) {
     }
 }
 
-/**
- * The domain of the media servers (img, vid, full, thumb and the secondary servers).
- * The official apps changed from pr0gramm.com to pr0.app. Both domains serve the same files.
- */
-const val MediaDomain = "pr0.app"
 
 private fun absoluteJoin(builder: Uri.Builder, path: String): Uri {
     if (path.startsWith("http://") || path.startsWith("https://")) {

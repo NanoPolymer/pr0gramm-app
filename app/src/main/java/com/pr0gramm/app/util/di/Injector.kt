@@ -183,7 +183,7 @@ class Injector(private val providers: Map<Injector.Key, Provider<*>>) {
             // initialize everything once in debug mode
             providers.keys.forEach { key ->
                 logger.debug { "Now getting instance for key $key" }
-                instance(key)
+                instance<Any>(key)
             }
         }
     }
