@@ -1,7 +1,6 @@
 package com.pr0gramm.app.ui.fragments.favorites
 
 import android.os.Bundle
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import com.pr0gramm.app.R
@@ -37,6 +36,8 @@ class CollectionsFragment : BaseFragment("CollectionsFragment", R.layout.fragmen
 
     override var title: TitleFragment.Title? = null
 
+    private var toolbarElevation: Float? = null
+
     override var currentFilter = FeedFilter().withFeedType(FeedType.NEW)
         private set
 
@@ -46,6 +47,12 @@ class CollectionsFragment : BaseFragment("CollectionsFragment", R.layout.fragmen
         fixViewTopOffset(view)
         resetToolbar()
 
+        // toolbar and tabs form one surface, only the tabs cast the shadow onto the feed
+        activity?.findViewById<View>(R.id.toolbar_container)?.let { toolbar ->
+            toolbarElevation = toolbar.elevation
+            toolbar.elevation = 0f
+        }
+
         title = TitleFragment.Title(
                 title = getString(R.string.action_collections),
                 subtitle = model.user,
@@ -53,7 +60,7 @@ class CollectionsFragment : BaseFragment("CollectionsFragment", R.layout.fragmen
 
         currentFilter = currentFilter.basicWithCollection(model.user, "**ANY", "**ANY")
 
-        val tabsAdapter = TabsStateAdapter(requireContext(), this)
+        val tabsAdapter = TabsStateAdapter(this)
 
         launchInViewScope {
             model.collectionsState.collect { collections ->
@@ -81,14 +88,13 @@ class CollectionsFragment : BaseFragment("CollectionsFragment", R.layout.fragmen
             }
         }
 
-        views.favoritesPager.adapter = tabsAdapter
+        tabsAdapter.attach(views.tabs, views.favoritesPager)
         views.favoritesPager.offscreenPageLimit = 2
-
-        views.tabs.setupWithViewPager(views.favoritesPager)
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return true
+    override fun onDestroyView() {
+        toolbarElevation?.let { activity?.findViewById<View>(R.id.toolbar_container)?.elevation = it }
+        super.onDestroyView()
     }
 
     private fun resetToolbar() {

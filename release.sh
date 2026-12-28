@@ -64,8 +64,8 @@ rm -rf -- model/build/* app/build/*
 ./gradlew --console=plain --no-daemon clean assembleRelease
 
 # verify apk
-if ! unzip -t app/build/outputs/apk/release/app-release.apk | grep publicsuffixes.gz ; then
-    echo "Could not find publicsuffixes.gz in the apk"
+if ! unzip -t app/build/outputs/apk/release/app-release.apk | grep assets/PublicSuffixDatabase.list ; then
+    echo "Could not find PublicSuffixDatabase.list in the apk"
     exit 1
 fi
 

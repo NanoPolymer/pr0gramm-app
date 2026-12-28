@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
 }
 
 apply(from = "version.gradle.kts")
@@ -20,6 +19,10 @@ android {
         androidResources.localeFilters += listOf("en", "de")
 
         vectorDrawables.useSupportLibrary = true
+
+        // local test builds: ./gradlew -PlogShipper=host:port sends all logs over TCP
+        val logShipper = providers.gradleProperty("logShipper").getOrElse("")
+        buildConfigField("String", "LOG_SHIPPER", "\"$logShipper\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -45,7 +48,6 @@ android {
     buildFeatures {
         viewBinding = true
         buildConfig = true
-        compose = true
     }
 
     buildTypes {
@@ -62,8 +64,7 @@ android {
 
         getByName("release") {
             isMinifyEnabled = true
-            // setting this to true prevents the in-app update dialog to work.
-            isShrinkResources = false
+            isShrinkResources = true
             isCrunchPngs = false
 
             proguardFiles("proguard-rules-base.pro", "proguard-rules-release.pro")
@@ -101,6 +102,7 @@ dependencies {
 
     implementation(libs.view.material)
     implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.viewpager2)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.cardview)
@@ -118,13 +120,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.livedata.ktx)
 
     implementation(libs.androidx.fragment.ktx)
-
-    // Compose
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.material)
-    // Preview support
-    implementation(libs.androidx.ui.tooling.preview)
-    debugImplementation(libs.androidx.ui.tooling)
 
 
     implementation(libs.retrofit.core)

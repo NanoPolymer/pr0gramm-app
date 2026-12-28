@@ -1,15 +1,18 @@
 package com.pr0gramm.app.ui.intro
 
-import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.RelativeLayout
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.isInvisible
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
-import com.github.paolorotolo.appintro.AppIntro
+import com.github.appintro.AppIntro
 import com.pr0gramm.app.BuildConfig
 import com.pr0gramm.app.R
-import com.pr0gramm.app.RequestCodes
 import com.pr0gramm.app.ui.intro.slides.BetaActionItemsSlide
 import com.pr0gramm.app.ui.intro.slides.CategoriesActionItemsSlide
 import com.pr0gramm.app.ui.intro.slides.SettingsActionItemsSlide
@@ -17,13 +20,13 @@ import com.pr0gramm.app.ui.intro.slides.ThemeActionItemsSlide
 import com.pr0gramm.app.util.di.LazyInjectorAware
 import com.pr0gramm.app.util.di.PropertyInjector
 import com.pr0gramm.app.util.find
-import com.pr0gramm.app.util.startActivity
 import com.pr0gramm.app.util.tryEnumValueOf
+import kotlin.math.abs
 
 class IntroActivity : AppIntro(), LazyInjectorAware {
     override val injector: PropertyInjector = PropertyInjector()
 
-    override fun getLayoutId(): Int = R.layout.activity_intro
+    override val layoutId: Int = R.layout.activity_intro
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,15 +83,23 @@ class IntroActivity : AppIntro(), LazyInjectorAware {
                 imageDrawable = R.drawable.ic_action_favorite,
                 bgColor = ContextCompat.getColor(this, R.color.olive_primary)))
 
-        setGoBackLock(true)
-        showSkipButton(false)
+        // AppIntro 6 hides the status bar by default, AppIntro 5 did not
+        showStatusBar(true)
+
+        isSystemBackButtonLocked = true
+        isSkipButtonEnabled = false
         setDoneText(getString(R.string.action_done))
 
-        setFadeAnimation()
+        // AppIntro's Fade leaves off-screen pages transparent on top of the current one, stealing its touches
+        setCustomTransformer { page, position ->
+            page.translationX = page.width * -position
+            page.alpha = 1f - abs(position).coerceAtMost(1f)
+            page.isInvisible = abs(position) >= 1f
+        }
 
-        find<View>(R.id.bottom).setOnApplyWindowInsetsListener { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(find<View>(R.id.bottom)) { v, insets ->
             v.updateLayoutParams<RelativeLayout.LayoutParams> {
-                bottomMargin = insets.systemWindowInsetBottom
+                bottomMargin = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
             }
 
             insets
@@ -105,11 +116,9 @@ class IntroActivity : AppIntro(), LazyInjectorAware {
                 Slides.INITIAL, Slides.CATEOGRIES,
                 Slides.THEMES, Slides.SETTINGS, Slides.BETA)
 
-        fun launch(activity: Activity, steps: List<Slides> = defaultSlides) {
-            activity.startActivity<IntroActivity>(RequestCodes.INTRO_ACTIVITY) { intent ->
-                intent.putExtra("IntroActivity.steps",
-                        steps.map { it.name }.toTypedArray<String>())
-            }
+        fun intent(context: Context, steps: List<Slides> = defaultSlides): Intent {
+            return Intent(context, IntroActivity::class.java)
+                .putExtra("IntroActivity.steps", steps.map { it.name }.toTypedArray<String>())
         }
     }
 

@@ -2,9 +2,15 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/grey_800"
+    android:layout_marginStart="12dp"
+    android:layout_marginTop="12dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginBottom="4dp"
+    android:background="@drawable/bg_user_card"
+    android:paddingStart="16dp"
     android:paddingTop="16dp"
-    android:paddingBottom="8dp">
+    android:paddingEnd="16dp"
+    android:paddingBottom="16dp">
 
     <include layout="@layout/user_info_head" />
 </FrameLayout>

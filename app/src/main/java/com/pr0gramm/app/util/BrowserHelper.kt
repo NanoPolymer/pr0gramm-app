@@ -1,5 +1,7 @@
 package com.pr0gramm.app.util
 
+import com.pr0gramm.app.isPr0Host
+import com.pr0gramm.app.Pr0Domain
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -7,6 +9,7 @@ import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsService
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.withStarted
 import com.pr0gramm.app.Logger
 import com.pr0gramm.app.R
 import com.pr0gramm.app.Settings
@@ -14,7 +17,7 @@ import com.pr0gramm.app.api.pr0gramm.Api
 import com.pr0gramm.app.services.ThemeHelper
 import com.pr0gramm.app.services.UserService
 import com.pr0gramm.app.ui.base.BaseAppCompatActivity
-import com.pr0gramm.app.ui.base.launchWhenStarted
+import com.pr0gramm.app.ui.base.launchUntilDestroy
 import com.pr0gramm.app.ui.fragments.withBusyDialog
 import com.pr0gramm.app.ui.showDialog
 import com.pr0gramm.app.util.di.injector
@@ -149,7 +152,7 @@ object BrowserHelper {
         val activity = AndroidUtility.activityFromContext(context)
 
         // we only want to do handover for pr0gramm urls
-        val externalUri = uri.host?.lowercase() != "pr0gramm.com"
+        val externalUri = !isPr0Host(uri.host)
 
         // the user needs to be signed in for handover to make sense
         val userService = context.injector.instance<UserService>()
@@ -162,21 +165,23 @@ object BrowserHelper {
 
         val api = context.injector.instance<Api>()
 
-        activity.launchWhenStarted {
-            block(try {
+        activity.launchUntilDestroy {
+            val handoverUri = try {
                 val response = withBusyDialog(activity) {
                     api.handoverToken(null)
                 }
 
-                Uri.parse("https://pr0gramm.com/api/user/handoverlogin").buildUpon()
+                Uri.parse("https://$Pr0Domain/api/user/handoverlogin").buildUpon()
                         .appendQueryParameter("path", (uri.path ?: "/") + "?" + (uri.query ?: ""))
                         .appendQueryParameter("token", response.token)
                         .build()
 
             } catch (err: Exception) {
                 logger.warn(err) { "Error getting handover token" }
-                return@launchWhenStarted
-            })
+                return@launchUntilDestroy
+            }
+
+            activity.withStarted { block(handoverUri) }
         }
     }
 }

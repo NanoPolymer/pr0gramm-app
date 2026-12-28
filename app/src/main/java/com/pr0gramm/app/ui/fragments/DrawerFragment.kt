@@ -1,5 +1,7 @@
 package com.pr0gramm.app.ui.fragments
 
+import com.pr0gramm.app.Pr0Domain
+import android.graphics.PorterDuffColorFilter
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -19,12 +21,14 @@ import android.widget.TextView
 import androidx.annotation.LayoutRes
 import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
+import androidx.core.view.updatePadding
 import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.pr0gramm.app.R
-import com.pr0gramm.app.RequestCodes
 import com.pr0gramm.app.UserClassesService
 import com.pr0gramm.app.databinding.LeftDrawerBinding
 import com.pr0gramm.app.feed.FeedFilter
@@ -36,7 +40,7 @@ import com.pr0gramm.app.time
 import com.pr0gramm.app.ui.*
 import com.pr0gramm.app.ui.base.BaseFragment
 import com.pr0gramm.app.ui.base.bindViews
-import com.pr0gramm.app.ui.base.launchWhenStarted
+import com.pr0gramm.app.ui.base.launchUntilDestroy
 import com.pr0gramm.app.ui.dialogs.EditBookmarkDialog
 import com.pr0gramm.app.ui.dialogs.LogoutDialogFragment
 import com.pr0gramm.app.ui.upload.UploadTypeDialogFragment
@@ -75,6 +79,7 @@ class DrawerFragment : BaseFragment("DrawerFragment", R.layout.left_drawer) {
         // initialize the top navigation items
         views.drawerNavList.adapter = navigationAdapter
         views.drawerNavList.itemAnimator = null
+        views.drawerNavList.onSystemBarInsets { v, insets -> v.updatePadding(bottom = insets.bottom) }
         views.drawerNavList.layoutManager = LinearLayoutManager(activity)
 
         observeNavigationItems()
@@ -119,17 +124,14 @@ class DrawerFragment : BaseFragment("DrawerFragment", R.layout.left_drawer) {
             }
         }
 
-        launchWhenStarted {
-            elements.distinctUntilChanged().debounce(100).collect { items ->
-                logger.debug { "Submitting ${items.size} navigation items" }
-                navigationAdapter.submitList(items)
+        launchUntilDestroy {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                elements.distinctUntilChanged().debounce(100).collect { items ->
+                    logger.debug { "Submitting ${items.size} navigation items" }
+                    navigationAdapter.submitList(items)
+                }
             }
         }
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        doIfAuthorizedHelper.onActivityResult(requestCode, resultCode)
     }
 
     fun updateCurrentFilters(current: FeedFilter?) {
@@ -149,6 +151,11 @@ class DrawerFragment : BaseFragment("DrawerFragment", R.layout.left_drawer) {
         fun onUsernameClicked()
 
         /**
+         * The feedback / contact item was clicked.
+         */
+        fun onFeedbackClicked()
+
+        /**
          * Some other menu item was clicked and we request that this
          * drawer gets closed
          */
@@ -158,6 +165,8 @@ class DrawerFragment : BaseFragment("DrawerFragment", R.layout.left_drawer) {
          * Navigate to the favorites of the given user
          */
         fun onNavigateToCollections(username: String)
+
+        fun onNavigateToHighlights()
 
         fun hintBookmarksEditableWithPremium()
     }
@@ -341,11 +350,15 @@ private class NavigationDelegateAdapter(
             value.customAction()
         }
 
-        if (value.action === NavigationProvider.ActionType.MESSAGES) {
-            holder.unread?.apply {
-                text = value.unreadCount.total.toString()
-                isVisible = value.unreadCount.total > 0
-            }
+        val unreadCount = when (value.action) {
+            NavigationProvider.ActionType.MESSAGES -> value.unreadCount.inbox
+            NavigationProvider.ActionType.HIGHLIGHTS -> value.unreadCount.digests
+            else -> 0
+        }
+
+        holder.unread?.apply {
+            text = unreadCount.toString()
+            isVisible = unreadCount > 0
         }
     }
 
@@ -371,6 +384,9 @@ private class NavigationDelegateAdapter(
                 callback.onOtherNavigationItemClicked()
             }
 
+            NavigationProvider.ActionType.HIGHLIGHTS ->
+                callback.onNavigateToHighlights()
+
             NavigationProvider.ActionType.COLLECTIONS -> {
                 val username = item.filter?.username ?: return debugCrash()
                 callback.onNavigateToCollections(username)
@@ -386,12 +402,12 @@ private class NavigationDelegateAdapter(
                 activity.startActivity<InviteActivity>()
 
             NavigationProvider.ActionType.CONTACT ->
-                activity.startActivity<ContactActivity>(RequestCodes.FEEDBACK)
+                callback.onFeedbackClicked()
 
             NavigationProvider.ActionType.FAQ -> {
                 BrowserHelper.openCustomTab(
                     activity,
-                    Uri.parse("https://pr0gramm.com/faq:all?iap=true"),
+                    Uri.parse("https://$Pr0Domain/faq:all?iap=true"),
                     handover = false
                 )
             }
@@ -399,7 +415,7 @@ private class NavigationDelegateAdapter(
             NavigationProvider.ActionType.PRIVACY -> {
                 BrowserHelper.openCustomTab(
                     activity,
-                    Uri.parse("https://pr0gramm.com/datasafety?iap=true"),
+                    Uri.parse("https://$Pr0Domain/datasafety?iap=true"),
                     handover = false
                 )
             }
@@ -407,18 +423,18 @@ private class NavigationDelegateAdapter(
             NavigationProvider.ActionType.IMPRINT -> {
                 BrowserHelper.openCustomTab(
                     activity,
-                    Uri.parse("https://pr0gramm.com/imprint?iap=true"),
+                    Uri.parse("https://$Pr0Domain/imprint?iap=true"),
                     handover = false
                 )
             }
 
             NavigationProvider.ActionType.PREMIUM -> {
-                val uri = Uri.parse("https://pr0gramm.com/pr0mium/iap?iap=true")
+                val uri = Uri.parse("https://$Pr0Domain/pr0mium/iap?iap=true")
                 BrowserHelper.openCustomTab(activity, uri)
             }
 
             NavigationProvider.ActionType.AGE_VERIFICATION -> {
-                val uri = Uri.parse("https://pr0gramm.com/verify")
+                val uri = Uri.parse("https://$Pr0Domain/verify")
                 BrowserHelper.openCustomTab(activity, uri, handover = true)
             }
 
@@ -489,7 +505,7 @@ private class NavigationDelegateAdapter(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 drawable.mutate().colorFilter = BlendModeColorFilter(defaultColor, BlendMode.SRC_IN)
             } else {
-                drawable.mutate().setColorFilter(defaultColor, PorterDuff.Mode.SRC_IN)
+                drawable.mutate().colorFilter = PorterDuffColorFilter(defaultColor, PorterDuff.Mode.SRC_IN)
             }
         }
     }

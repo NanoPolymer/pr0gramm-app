@@ -14,7 +14,6 @@ import com.pr0gramm.app.sync.SyncWorker
 import com.pr0gramm.app.ui.ActivityErrorHandler
 import com.pr0gramm.app.ui.dialogs.ErrorDialogFragment.Companion.GlobalErrorDialogHandler
 import com.pr0gramm.app.util.AndroidUtility
-import com.pr0gramm.app.util.AndroidUtility.buildVersionCode
 import com.pr0gramm.app.util.ExceptionHandler
 import com.pr0gramm.app.util.debugOnly
 import com.pr0gramm.app.util.di.InjectorAware
@@ -62,6 +61,8 @@ open class ApplicationClass : Application(), InjectorAware {
         // handler to ignore certain exceptions before they crash the app
         ExceptionHandler.install(this)
 
+        initializeLogShipper()
+
         Settings.initialize(this)
 
         logger.time("Initializing WorkManager") {
@@ -93,7 +94,14 @@ open class ApplicationClass : Application(), InjectorAware {
         }
 
         logger.info { "App booted in $bootupWatch" }
+    }
 
+    private fun initializeLogShipper() {
+        val shipper = BuildConfig.LOG_SHIPPER.takeIf { it.isNotEmpty() }?.let { LogShipper(it) } ?: return
+
+        Logging.configureLoggingOutput { level, tag, message ->
+            shipper.send(level, tag, message)
+        }
     }
 
     private val lifecycleCallbacksLookup = WeakHashMap<ActivityLifecycleCallbacks, CatchingActivityLifecycleCallbacks>()

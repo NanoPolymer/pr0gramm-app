@@ -1,12 +1,12 @@
 package com.pr0gramm.app
 
-import com.pr0gramm.app.services.MediaDomain
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.os.Build
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import com.pr0gramm.app.api.pr0gramm.AgeVerificationInterceptor
 import com.pr0gramm.app.api.pr0gramm.Api
 import com.pr0gramm.app.api.pr0gramm.ApiProvider
 import com.pr0gramm.app.api.pr0gramm.LoginCookieJar
@@ -124,12 +124,15 @@ fun appInjector(app: Application) = Module.build {
                 }
             }
 
+            .addInterceptor(AgeVerificationInterceptor(cookieJar) { instance<Api>() })
             .addInterceptor(UseSecondaryServerInterceptor())
 
             .addNetworkInterceptor(
                 DoNotCacheInterceptor(
-                    "vid.$MediaDomain", "img.$MediaDomain", "full.$MediaDomain",
-                    "videos.$MediaDomain", "images.$MediaDomain", "fullsize.$MediaDomain",
+                    "vid.$Pr0Domain", "img.$Pr0Domain", "full.$Pr0Domain",
+                    "videos.$Pr0Domain", "images.$Pr0Domain", "fullsize.$Pr0Domain",
+                    "vid.pr0gramm.com", "img.pr0gramm.com", "full.pr0gramm.com",
+                    "videos.pr0gramm.com", "images.pr0gramm.com", "fullsize.pr0gramm.com",
                 )
             )
             .addNetworkInterceptor(UserAgentInterceptor("pr0gramm-app/v${buildVersionCode()} android${Build.VERSION.SDK_INT}"))
@@ -154,7 +157,7 @@ fun appInjector(app: Application) = Module.build {
     }
 
     bind<Api>() with singleton {
-        ApiProvider("https://pr0gramm.com/", instance(), instance()).api
+        ApiProvider("https://$Pr0Domain/", instance(), instance()).api
     }
 
     val seenService = SeenService(app)
@@ -168,7 +171,7 @@ fun appInjector(app: Application) = Module.build {
     bind<BookmarkSyncService>() with singleton { BookmarkSyncService(instance(), instance()) }
     bind<BookmarkService>() with eagerSingleton { BookmarkService(instance(), instance(), instance()) }
     bind<InboxService>() with singleton { InboxService(instance(), instance()) }
-    bind<DigestsService>() with singleton { DigestsService(instance()) }
+    bind<DigestsService>() with singleton { DigestsService(instance(), instance()) }
 
     bind<CachedVoteQueries>() with provider { instance<AppDB>().cachedVoteQueries }
     bind<CollectionItemQueries>() with provider { instance<AppDB>().collectionItemQueries }
@@ -208,7 +211,7 @@ fun appInjector(app: Application) = Module.build {
     bind<FeedService>() with singleton { FeedServiceImpl(instance(), instance(), instance()) }
     bind<GifDrawableLoader>() with singleton { GifDrawableLoader(app.cacheDir, instance()) }
     bind<InviteService>() with singleton { InviteService(instance()) }
-    bind<StatisticsService>() with singleton { StatisticsService(instance()) }
+    bind<StatisticsService>() with singleton { StatisticsService(instance(), instance()) }
     bind<TagSuggestionService>() with eagerSingleton { TagSuggestionService(instance()) }
     bind<UserClassesService>() with singleton { UserClassesService(instance<ConfigService>()) }
     bind<BenisRecordService>() with singleton { BenisRecordService(instance()) }
@@ -347,7 +350,7 @@ private class UpdateServerTimeInterceptor : Interceptor {
         // we need the time of the network request
         val requestTime = System.currentTimeMillis() - requestStartTime
 
-        if (response.isSuccessful && request.url.host == "pr0gramm.com") {
+        if (response.isSuccessful && isPr0Host(request.url.host)) {
             response.header("Date")?.let { dateValue ->
                 val serverTime = try {
                     format.parse(dateValue)
@@ -374,7 +377,7 @@ object MockUrlInterceptor : Interceptor {
         val request = chain.request()
         val mockUrl = debugConfig.mockApiUrl?.toHttpUrl()
 
-        if (mockUrl != null && request.url.host == "pr0gramm.com") {
+        if (mockUrl != null && isPr0Host(request.url.host)) {
             logger.info { "Call mock for ${request.url}" }
 
             val url = request.url.newBuilder()
@@ -401,7 +404,7 @@ object DebugInterceptor : Interceptor {
 
         if (debugConfig.delayApiRequests) {
             logger.debug { "Delaying request to ${request.url}" }
-            if ("pr0gramm.com" in request.url.toString()) {
+            if (isPr0Host(request.url.host) || isPr0MediaHost(request.url.host)) {
                 TimeUnit.MILLISECONDS.sleep(750)
             } else {
                 TimeUnit.MILLISECONDS.sleep(500)
@@ -536,7 +539,6 @@ private class CustomDNS(appContext: Application) : Dns {
                     .filterNot { it.isMCOrgLocal }
 
                 if (addresses.isNotEmpty()) {
-
                     logger.debug { "Resolver $name for $hostname returned $addresses" }
                     return addresses
                 }

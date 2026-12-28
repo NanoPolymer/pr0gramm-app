@@ -19,6 +19,15 @@ class SyncService(private val userService: UserService,
 
     private val seenSyncLock = AtomicBoolean()
 
+    // last known seen bits of the server, only valid for seenServerUserId
+    @Volatile
+    private var seenServer: SeenApiService.State? = null
+    private var seenServerUserId: Int? = null
+
+    // the server rejected our upload, do not retry until the next app start
+    @Volatile
+    private var seenUploadRejected = false
+
 
     init {
         AsyncScope.launch {
@@ -58,7 +67,8 @@ class SyncService(private val userService: UserService,
             }
 
             catchAll {
-                syncSeenService()
+                // cheap: the server answers 304 if nothing changed.
+                performSyncSeenService()
             }
         }
     }
@@ -86,18 +96,6 @@ class SyncService(private val userService: UserService,
         }
     }
 
-    private suspend fun syncSeenService() {
-        val shouldSync = Settings.backup && if (Settings.markItemsAsSeen) {
-            singleShotService.firstTimeInHour("sync-seen")
-        } else {
-            singleShotService.firstTimeToday("sync-seen")
-        }
-
-        if (shouldSync) {
-            performSyncSeenService()
-        }
-    }
-
     private suspend fun performSyncSeenService() {
         unless(Settings.backup && seenSyncLock.compareAndSet(false, true)) {
             logger.info { "Not starting sync of seen bits." }
@@ -107,22 +105,48 @@ class SyncService(private val userService: UserService,
         logger.info { "Syncing of seen bits" }
 
         try {
-            seenApiService.update { previous ->
-                // merge the previous state into the current seen service
-                val noChanges = previous != null && seenService.checkEqualAndMerge(previous)
+            if (!userService.isAuthorized) {
+                return
+            }
 
-                if (noChanges) {
-                    logger.info { "No seen bits changed, so wont push now" }
-                    null
-                } else {
-                    logger.info { "Seen bits look dirty, pushing now" }
-                    seenService.export().takeIf { it.isNotEmpty() }
-                }
+            // never mix the seen bits of different users
+            val userId = userService.loginState.id
+            if (seenServerUserId != userId) {
+                seenServer = null
+                seenServerUserId = userId
+            }
+
+            val previous = seenServer
+            val server = seenApiService.fetch(previous)
+
+            if (userService.loginState.id != userId) {
+                logger.info { "User changed during seen sync, dropping result." }
+                return
+            }
+
+            if (server === previous) {
+                logger.info { "Seen bits unchanged on server, version ${server.version}" }
+            } else {
+                logger.info { "Fetched ${server.bits.size} bytes of seen bits, version ${server.version}" }
+                seenService.merge(server.bits)
+            }
+
+            seenServer = server
+
+            val missing = seenService.bitsMissingIn(server.bits)
+            if (missing != null && !seenUploadRejected) {
+                logger.info { "Uploading ${missing.sumOf { Integer.bitCount(it.toInt() and 0xff) }} new seen posts" }
+                seenServer = seenApiService.uploadPartial(server, missing)
+                logger.info { "Uploaded seen bits, now version ${seenServer?.version}, etag=${seenServer?.etag != null}" }
             }
 
         } catch (err: SeenApiService.VersionConflictException) {
-            // we should just retry.
+            // the next sync fetches the new state and retries.
             logger.warn(err) { "Version conflict during update." }
+
+        } catch (err: SeenApiService.RejectedException) {
+            logger.warn(err) { "Server rejected our seen bits, stop uploading." }
+            seenUploadRejected = true
 
         } catch (err: Exception) {
             throw err

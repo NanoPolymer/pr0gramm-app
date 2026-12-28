@@ -135,7 +135,6 @@ class Cache(private val context: Application, private val httpClient: OkHttpClie
                 forgetEntryForFile(file)
             }
         }
-
     }
 
     /**

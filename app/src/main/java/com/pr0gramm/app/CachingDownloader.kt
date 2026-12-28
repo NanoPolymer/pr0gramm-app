@@ -1,6 +1,5 @@
 package com.pr0gramm.app
 
-import com.pr0gramm.app.services.MediaDomain
 import android.net.Uri
 import androidx.collection.LruCache
 import com.pr0gramm.app.io.Cache
@@ -33,7 +32,7 @@ class CachingDownloader(private val cache: Cache, private val httpClient: OkHttp
 
             // check if we want to cache the response in memory
             val body = response.body
-            if (body != null && body.contentLength() in (1 until 20 * 1024)) {
+            if (body.contentLength() in (1 until 20 * 1024)) {
                 val bytes = response.use { body.bytes() }
 
                 memoryCache.put(url.toString(), bytes)
@@ -49,7 +48,7 @@ class CachingDownloader(private val cache: Cache, private val httpClient: OkHttp
     }
 
     private fun shouldUseMemoryCache(url: HttpUrl): Boolean {
-        return url.host == "thumb.$MediaDomain" || url.toString().endsWith("thumb.jpg")
+        return url.host == "thumb.$Pr0Domain" || url.host == "thumb.pr0gramm.com" || url.toString().endsWith("thumb.jpg")
     }
 
     private fun useCache(request: Request, cache: Cache): Response {

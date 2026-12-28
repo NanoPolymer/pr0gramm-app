@@ -3,18 +3,16 @@ package com.pr0gramm.app.ui
 import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
-import androidx.viewpager.widget.ViewPager
+import androidx.viewpager2.widget.ViewPager2
 import com.pr0gramm.app.R
 import com.pr0gramm.app.databinding.ActivityInboxBinding
 import com.pr0gramm.app.services.InboxService
 import com.pr0gramm.app.services.ThemeHelper
 import com.pr0gramm.app.services.UserService
-import com.pr0gramm.app.services.config.ConfigService
 import com.pr0gramm.app.ui.base.BaseAppCompatActivity
 import com.pr0gramm.app.ui.base.bindViews
 import com.pr0gramm.app.ui.base.launchWhenCreated
 import com.pr0gramm.app.ui.fragments.ConversationsFragment
-import com.pr0gramm.app.ui.fragments.DigestsFragment
 import com.pr0gramm.app.ui.fragments.GenericInboxFragment
 import com.pr0gramm.app.ui.fragments.WrittenCommentsFragment
 import com.pr0gramm.app.util.di.instance
@@ -27,7 +25,6 @@ import com.pr0gramm.app.util.startActivity
 class InboxActivity : BaseAppCompatActivity("InboxActivity") {
     private val userService: UserService by instance()
     private val inboxService: InboxService by instance()
-    private val configService: ConfigService by instance()
 
     private val views by bindViews(ActivityInboxBinding::inflate)
 
@@ -53,7 +50,6 @@ class InboxActivity : BaseAppCompatActivity("InboxActivity") {
 
         tabsAdapter = TabsStateAdapter(this)
 
-        val config = configService.config()
         InboxType.entries.forEach { type ->
             when (type) {
                 InboxType.PRIVATE -> tabsAdapter.addTab(
@@ -91,37 +87,21 @@ class InboxActivity : BaseAppCompatActivity("InboxActivity") {
                 ) {
                     GenericInboxFragment(GenericInboxFragment.MessageTypeNotifications)
                 }
-
-                InboxType.DIGESTS -> {
-                    val show = config.showDigestsInInbox ||
-                            (userService.userIsAdmin && config.showDigestsInInboxForAdmin)
-
-                    if (show) {
-                        tabsAdapter.addTab(
-                                getString(R.string.inbox_type_digests),
-                                id = InboxType.DIGESTS
-                        ) {
-                            DigestsFragment()
-                        }
-                    }
-                }
             }
         }
 
-        views.pager.adapter = tabsAdapter
+        tabsAdapter.attach(views.tabs, views.pager)
         views.pager.offscreenPageLimit = 1
 
-        views.pager.addOnPageChangeListener(object : ViewPager.SimpleOnPageChangeListener() {
+        views.pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 onTabChanged()
             }
         })
 
-        views.tabs.setupWithViewPager(views.pager, true)
-
         // restore previously selected tab
         if (savedInstanceState != null) {
-            views.pager.currentItem = savedInstanceState.getInt("tab")
+            views.pager.setCurrentItem(savedInstanceState.getInt("tab"), false)
         } else {
             handleNewIntent(intent)
         }
@@ -139,9 +119,7 @@ class InboxActivity : BaseAppCompatActivity("InboxActivity") {
                 tabsAdapter.updateTabTitle(
                         InboxType.ALL,
 
-                        // digests are not part of the 'All' tab, so we remove them from the total
-                        // count of unread messages
-                        titleOf(R.string.inbox_type_all, counts.total - counts.digests),
+                        titleOf(R.string.inbox_type_all, counts.inbox),
                 )
 
                 tabsAdapter.updateTabTitle(InboxType.PRIVATE, titleOf(R.string.inbox_type_private, counts.messages))
@@ -153,10 +131,6 @@ class InboxActivity : BaseAppCompatActivity("InboxActivity") {
                 tabsAdapter.updateTabTitle(
                         InboxType.COMMENTS_IN,
                         titleOf(R.string.inbox_type_comments_in, counts.comments)
-                )
-                tabsAdapter.updateTabTitle(
-                        InboxType.DIGESTS,
-                        titleOf(R.string.inbox_type_digests, counts.digests)
                 )
             }
         }
@@ -173,10 +147,6 @@ class InboxActivity : BaseAppCompatActivity("InboxActivity") {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleNewIntent(intent)
@@ -189,7 +159,7 @@ class InboxActivity : BaseAppCompatActivity("InboxActivity") {
 
     private fun showInboxType(type: InboxType?) {
         if (type != null && type.ordinal < tabsAdapter.getItemCount()) {
-            views.pager.currentItem = type.ordinal
+            views.pager.setCurrentItem(type.ordinal, false)
         }
     }
 
@@ -212,7 +182,6 @@ class InboxActivity : BaseAppCompatActivity("InboxActivity") {
 
     companion object {
         const val EXTRA_INBOX_TYPE = "InboxActivity.inboxType"
-        const val EXTRA_FROM_NOTIFICATION = "InboxActivity.fromNotification"
         const val EXTRA_CONVERSATION_NAME = "InboxActivity.conversationName"
     }
 }

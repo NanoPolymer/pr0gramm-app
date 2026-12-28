@@ -65,7 +65,6 @@ class ConversationActivity : BaseAppCompatActivity("ConversationActivity") {
     }
 
     companion object {
-        const val EXTRA_FROM_NOTIFICATION = "ConversationActivity.fromNotification"
         const val EXTRA_CONVERSATION_NAME = "ConversationActivity.name"
 
         fun start(context: Context, name: String, skipInbox: Boolean = false) {

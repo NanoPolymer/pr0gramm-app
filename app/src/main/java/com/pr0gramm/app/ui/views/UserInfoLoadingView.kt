@@ -20,12 +20,13 @@ class UserInfoLoadingView(context: Context) : FrameLayout(context) {
         usernameView = find(R.id.username)
         usermarkView = find(R.id.user_type_name)
 
-        find<View>(R.id.kpi_benis).isVisible = false
+        find<View>(R.id.user_benis).isVisible = false
         find<View>(R.id.busy_indicator).isVisible = true
     }
 
     fun update(name: String, mark: Int) {
         usernameView.setUsername(name, mark)
+        loadAvatar(find(R.id.user_avatar), name, null)
 
         val userClass = userClassesService.get(mark)
         usermarkView.text = userClass.name
